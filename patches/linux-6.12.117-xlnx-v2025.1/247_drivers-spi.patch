@@ -133,7 +133,7 @@ index 9bf0fb17a..c3d2866f6 100644
              # I2C Touch-Screen Controller
            - ti,tsc2003
 diff --git a/drivers/spi/spi-cadence-quadspi.c b/drivers/spi/spi-cadence-quadspi.c
-index da8401261..a03fb04ad 100644
+index 0e387dee1..cf09fa1d6 100644
 --- a/drivers/spi/spi-cadence-quadspi.c
 +++ b/drivers/spi/spi-cadence-quadspi.c
 @@ -29,9 +29,11 @@
@@ -755,7 +755,7 @@ index da8401261..a03fb04ad 100644
  
  	ret = zynqmp_pm_ospi_mux_select(cqspi->pd_dev_id, PM_OSPI_MUX_SEL_DMA);
  	if (ret)
-@@ -1062,12 +1445,17 @@ static int cqspi_indirect_write_execute(struct cqspi_flash_pdata *f_pdata,
+@@ -1061,12 +1444,17 @@ static int cqspi_indirect_write_execute(struct cqspi_flash_pdata *f_pdata,
  	unsigned int remaining = n_tx;
  	unsigned int write_bytes;
  	int ret;
@@ -774,7 +774,7 @@ index da8401261..a03fb04ad 100644
  
  	/* Clear all interrupts. */
  	writel(CQSPI_IRQ_STATUS_MASK, reg_base + CQSPI_REG_IRQSTATUS);
-@@ -1110,7 +1498,7 @@ static int cqspi_indirect_write_execute(struct cqspi_flash_pdata *f_pdata,
+@@ -1109,7 +1497,7 @@ static int cqspi_indirect_write_execute(struct cqspi_flash_pdata *f_pdata,
  		if (mod_bytes) {
  			unsigned int temp = 0xFFFFFFFF;
  
@@ -783,7 +783,7 @@ index da8401261..a03fb04ad 100644
  			iowrite32(temp, cqspi->ahb_base);
  			txbuf += mod_bytes;
  		}
-@@ -1457,6 +1845,7 @@ static int cqspi_exec_mem_op(struct spi_mem *mem, const struct spi_mem_op *op)
+@@ -1456,6 +1844,7 @@ static int cqspi_exec_mem_op(struct spi_mem *mem, const struct spi_mem_op *op)
  	int ret;
  	struct cqspi_st *cqspi = spi_controller_get_devdata(mem->spi->controller);
  	struct device *dev = &cqspi->pdev->dev;
@@ -791,7 +791,7 @@ index da8401261..a03fb04ad 100644
  
  	if (refcount_read(&cqspi->inflight_ops) == 0)
  		return -ENODEV;
-@@ -1478,6 +1867,31 @@ static int cqspi_exec_mem_op(struct spi_mem *mem, const struct spi_mem_op *op)
+@@ -1477,6 +1866,31 @@ static int cqspi_exec_mem_op(struct spi_mem *mem, const struct spi_mem_op *op)
  		goto dec_inflight_refcount;
  	}
  
@@ -823,7 +823,7 @@ index da8401261..a03fb04ad 100644
  	ret = cqspi_mem_process(mem, op);
  
  	pm_runtime_mark_last_busy(dev);
-@@ -1638,6 +2052,22 @@ static void cqspi_controller_init(struct cqspi_st *cqspi)
+@@ -1637,6 +2051,22 @@ static void cqspi_controller_init(struct cqspi_st *cqspi)
  	}
  }
  
@@ -846,7 +846,7 @@ index da8401261..a03fb04ad 100644
  static void cqspi_controller_detect_fifo_depth(struct cqspi_st *cqspi)
  {
  	struct device *dev = &cqspi->pdev->dev;
-@@ -1710,16 +2140,31 @@ static int cqspi_setup_flash(struct cqspi_st *cqspi)
+@@ -1709,16 +2139,31 @@ static int cqspi_setup_flash(struct cqspi_st *cqspi)
  	struct platform_device *pdev = cqspi->pdev;
  	struct device *dev = &pdev->dev;
  	struct cqspi_flash_pdata *f_pdata;
@@ -880,7 +880,7 @@ index da8401261..a03fb04ad 100644
  		if (cs >= cqspi->num_chipselect) {
  			dev_err(dev, "Chip select %d out of range.\n", cs);
  			return -EINVAL;
-@@ -1852,6 +2297,7 @@ static int cqspi_probe(struct platform_device *pdev)
+@@ -1851,6 +2296,7 @@ static int cqspi_probe(struct platform_device *pdev)
  	cqspi->ahb_size = resource_size(res_ahb);
  
  	init_completion(&cqspi->transfer_complete);
@@ -888,7 +888,7 @@ index da8401261..a03fb04ad 100644
  
  	/* Obtain IRQ line. */
  	irq = platform_get_irq(pdev, 0);
-@@ -1934,11 +2380,13 @@ static int cqspi_probe(struct platform_device *pdev)
+@@ -1933,11 +2379,13 @@ static int cqspi_probe(struct platform_device *pdev)
  		if (ddata->quirks & CQSPI_DISABLE_STIG_MODE)
  			cqspi->disable_stig_mode = true;
  
@@ -904,7 +904,7 @@ index da8401261..a03fb04ad 100644
  		}
  	}
  
-@@ -1956,9 +2404,12 @@ static int cqspi_probe(struct platform_device *pdev)
+@@ -1955,9 +2403,12 @@ static int cqspi_probe(struct platform_device *pdev)
  	cqspi_controller_enable(cqspi, 0);
  	cqspi_controller_detect_fifo_depth(cqspi);
  	cqspi_controller_init(cqspi);
@@ -917,7 +917,7 @@ index da8401261..a03fb04ad 100644
  
  	ret = cqspi_setup_flash(cqspi);
  	if (ret) {
-@@ -1968,6 +2419,9 @@ static int cqspi_probe(struct platform_device *pdev)
+@@ -1967,6 +2418,9 @@ static int cqspi_probe(struct platform_device *pdev)
  
  	host->num_chipselect = cqspi->num_chipselect;
  
@@ -927,7 +927,7 @@ index da8401261..a03fb04ad 100644
  	if (cqspi->use_direct_mode) {
  		ret = cqspi_request_mmap_dma(cqspi);
  		if (ret == -EPROBE_DEFER)
-@@ -2032,6 +2486,17 @@ static void cqspi_remove(struct platform_device *pdev)
+@@ -2031,6 +2485,17 @@ static void cqspi_remove(struct platform_device *pdev)
  static int cqspi_runtime_suspend(struct device *dev)
  {
  	struct cqspi_st *cqspi = dev_get_drvdata(dev);
@@ -945,7 +945,7 @@ index da8401261..a03fb04ad 100644
  
  	cqspi_controller_enable(cqspi, 0);
  	clk_disable_unprepare(cqspi->clk);
-@@ -2075,6 +2540,22 @@ static int cqspi_resume(struct device *dev)
+@@ -2074,6 +2539,22 @@ static int cqspi_resume(struct device *dev)
  		dev_err(dev, "pm_runtime_force_resume failed on resume\n");
  		return ret;
  	}
@@ -968,7 +968,7 @@ index da8401261..a03fb04ad 100644
  
  	return spi_controller_resume(cqspi->host);
  }
-@@ -2110,7 +2591,18 @@ static const struct cqspi_driver_platdata socfpga_qspi = {
+@@ -2109,7 +2590,18 @@ static const struct cqspi_driver_platdata socfpga_qspi = {
  
  static const struct cqspi_driver_platdata versal_ospi = {
  	.hwcaps_mask = CQSPI_SUPPORTS_OCTAL,
@@ -988,7 +988,7 @@ index da8401261..a03fb04ad 100644
  	.indirect_read_dma = cqspi_versal_indirect_read_dma,
  	.get_dma_status = cqspi_get_versal_dma_status,
  };
-@@ -2167,6 +2659,10 @@ static const struct of_device_id cqspi_dt_ids[] = {
+@@ -2166,6 +2658,10 @@ static const struct of_device_id cqspi_dt_ids[] = {
  		.compatible = "mobileye,eyeq5-ospi",
  		.data = &mobileye_eyeq5_ospi,
  	},
@@ -2063,7 +2063,7 @@ index 8f394c3ab..a0268ee65 100644
  };
  module_platform_driver(xilinx_spi_driver);
 diff --git a/drivers/spi/spi-zynq-qspi.c b/drivers/spi/spi-zynq-qspi.c
-index 8c4f4345c..68168e024 100644
+index 1dcd67a71..1005df328 100644
 --- a/drivers/spi/spi-zynq-qspi.c
 +++ b/drivers/spi/spi-zynq-qspi.c
 @@ -16,6 +16,7 @@
@@ -2083,19 +2083,15 @@ index 8c4f4345c..68168e024 100644
  /*
   * QSPI Configuration Register - Baud rate and target select
   *
-@@ -117,8 +120,11 @@
- /* Maximum number of chip selects */
- #define ZYNQ_QSPI_MAX_NUM_CS		2
+@@ -119,6 +122,7 @@
  
-+/* Maximum address width */
-+#define ZYNQ_QSPI_MAX_ADDR_WIDTH	3
  /**
   * struct zynq_qspi - Defines qspi driver instance
 + * @ctlr:		Pointer to the spi controller information
   * @dev:		Pointer to the this device's information
   * @regs:		Virtual address of the QSPI controller registers
   * @refclk:		Pointer to the peripheral clock
-@@ -128,9 +134,13 @@
+@@ -128,9 +132,13 @@
   * @rxbuf:		Pointer to the RX buffer
   * @tx_bytes:		Number of bytes left to transfer
   * @rx_bytes:		Number of bytes left to receive
@@ -2109,7 +2105,7 @@ index 8c4f4345c..68168e024 100644
  	struct device *dev;
  	void __iomem *regs;
  	struct clk *refclk;
-@@ -140,9 +150,39 @@ struct zynq_qspi {
+@@ -140,9 +148,39 @@ struct zynq_qspi {
  	u8 *rxbuf;
  	int tx_bytes;
  	int rx_bytes;
@@ -2149,20 +2145,7 @@ index 8c4f4345c..68168e024 100644
  /*
   * Inline functions for the QSPI controller read/write
   */
-@@ -228,12 +268,6 @@ static bool zynq_qspi_supports_op(struct spi_mem *mem,
- 	if (!spi_mem_default_supports_op(mem, op))
- 		return false;
- 
--	/*
--	 * The number of address bytes should be equal to or less than 3 bytes.
--	 */
--	if (op->addr.nbytes > 3)
--		return false;
--
- 	return true;
- }
- 
-@@ -244,12 +278,16 @@ static bool zynq_qspi_supports_op(struct spi_mem *mem,
+@@ -243,12 +281,16 @@ static bool zynq_qspi_supports_op(struct spi_mem *mem,
   */
  static void zynq_qspi_rxfifo_op(struct zynq_qspi *xqspi, unsigned int size)
  {
@@ -2180,7 +2163,7 @@ index 8c4f4345c..68168e024 100644
  		xqspi->rxbuf += size;
  	}
  
-@@ -268,6 +306,7 @@ static void zynq_qspi_txfifo_op(struct zynq_qspi *xqspi, unsigned int size)
+@@ -267,6 +309,7 @@ static void zynq_qspi_txfifo_op(struct zynq_qspi *xqspi, unsigned int size)
  	static const unsigned int offset[4] = {
  		ZYNQ_QSPI_TXD_00_01_OFFSET, ZYNQ_QSPI_TXD_00_10_OFFSET,
  		ZYNQ_QSPI_TXD_00_11_OFFSET, ZYNQ_QSPI_TXD_00_00_OFFSET };
@@ -2188,7 +2171,7 @@ index 8c4f4345c..68168e024 100644
  	u32 data;
  
  	if (xqspi->txbuf) {
-@@ -279,7 +318,10 @@ static void zynq_qspi_txfifo_op(struct zynq_qspi *xqspi, unsigned int size)
+@@ -278,7 +321,10 @@ static void zynq_qspi_txfifo_op(struct zynq_qspi *xqspi, unsigned int size)
  	}
  
  	xqspi->tx_bytes -= size;
@@ -2200,7 +2183,7 @@ index 8c4f4345c..68168e024 100644
  }
  
  /**
-@@ -292,14 +334,20 @@ static void zynq_qspi_chipselect(struct spi_device *spi, bool assert)
+@@ -291,14 +337,20 @@ static void zynq_qspi_chipselect(struct spi_device *spi, bool assert)
  	struct spi_controller *ctlr = spi->controller;
  	struct zynq_qspi *xqspi = spi_controller_get_devdata(ctlr);
  	u32 config_reg;
@@ -2225,7 +2208,7 @@ index 8c4f4345c..68168e024 100644
  
  		zynq_qspi_write(xqspi, ZYNQ_QSPI_LINEAR_CFG_OFFSET, config_reg);
  	}
-@@ -334,7 +382,17 @@ static void zynq_qspi_chipselect(struct spi_device *spi, bool assert)
+@@ -333,7 +385,17 @@ static void zynq_qspi_chipselect(struct spi_device *spi, bool assert)
  static int zynq_qspi_config_op(struct zynq_qspi *xqspi, struct spi_device *spi)
  {
  	u32 config_reg, baud_rate_val = 0;
@@ -2244,7 +2227,7 @@ index 8c4f4345c..68168e024 100644
  	/*
  	 * Set the clock frequency
  	 * The baud rate divisor is not a direct mapping to the value written
-@@ -352,8 +410,6 @@ static int zynq_qspi_config_op(struct zynq_qspi *xqspi, struct spi_device *spi)
+@@ -351,8 +413,6 @@ static int zynq_qspi_config_op(struct zynq_qspi *xqspi, struct spi_device *spi)
  	config_reg = zynq_qspi_read(xqspi, ZYNQ_QSPI_CONFIG_OFFSET);
  
  	/* Set the QSPI clock phase and clock polarity */
@@ -2253,7 +2236,7 @@ index 8c4f4345c..68168e024 100644
  	if (spi->mode & SPI_CPHA)
  		config_reg |= ZYNQ_QSPI_CONFIG_CPHA_MASK;
  	if (spi->mode & SPI_CPOL)
-@@ -379,10 +435,21 @@ static int zynq_qspi_setup_op(struct spi_device *spi)
+@@ -378,10 +438,21 @@ static int zynq_qspi_setup_op(struct spi_device *spi)
  {
  	struct spi_controller *ctlr = spi->controller;
  	struct zynq_qspi *qspi = spi_controller_get_devdata(ctlr);
@@ -2275,20 +2258,12 @@ index 8c4f4345c..68168e024 100644
  	zynq_qspi_write(qspi, ZYNQ_QSPI_ENABLE_OFFSET,
  			ZYNQ_QSPI_ENABLE_ENABLE_MASK);
  
-@@ -524,6 +591,7 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
- 				 const struct spi_mem_op *op)
- {
- 	struct zynq_qspi *xqspi = spi_controller_get_devdata(mem->spi->controller);
-+	u8 opaddr[ZYNQ_QSPI_MAX_ADDR_WIDTH];
- 	int err = 0, i;
- 	u8 *tmpbuf;
- 
-@@ -531,8 +599,11 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
+@@ -531,8 +602,11 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
  		op->cmd.opcode, op->cmd.buswidth, op->addr.buswidth,
  		op->dummy.buswidth, op->data.buswidth);
  
 -	zynq_qspi_chipselect(mem->spi, true);
-+	if (op->addr.nbytes > ZYNQ_QSPI_MAX_ADDR_WIDTH)
++	if (op->addr.nbytes > 4)
 +		return -EINVAL;
 +
  	zynq_qspi_config_op(xqspi, mem->spi);
@@ -2296,15 +2271,7 @@ index 8c4f4345c..68168e024 100644
  
  	if (op->cmd.opcode) {
  		reinit_completion(&xqspi->data_completion);
-@@ -549,6 +620,7 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
- 	}
- 
- 	if (op->addr.nbytes) {
-+		xqspi->txbuf = opaddr;
- 		for (i = 0; i < op->addr.nbytes; i++) {
- 			xqspi->txbuf[i] = op->addr.val >>
- 					(8 * (op->addr.nbytes - i - 1));
-@@ -588,6 +660,8 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
+@@ -589,6 +663,8 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
  	}
  
  	if (op->data.nbytes) {
@@ -2313,7 +2280,7 @@ index 8c4f4345c..68168e024 100644
  		reinit_completion(&xqspi->data_completion);
  		if (op->data.dir == SPI_MEM_DATA_OUT) {
  			xqspi->txbuf = (u8 *)op->data.buf.out;
-@@ -608,6 +682,9 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
+@@ -609,6 +685,9 @@ static int zynq_qspi_exec_mem_op(struct spi_mem *mem,
  							       msecs_to_jiffies(1000)))
  			err = -ETIMEDOUT;
  	}
@@ -2323,7 +2290,7 @@ index 8c4f4345c..68168e024 100644
  	zynq_qspi_chipselect(mem->spi, false);
  
  	return err;
-@@ -641,14 +718,15 @@ static int zynq_qspi_probe(struct platform_device *pdev)
+@@ -642,14 +721,15 @@ static int zynq_qspi_probe(struct platform_device *pdev)
  
  	xqspi = spi_controller_get_devdata(ctlr);
  	xqspi->dev = dev;
@@ -2341,7 +2308,7 @@ index 8c4f4345c..68168e024 100644
  	if (IS_ERR(xqspi->pclk)) {
  		dev_err(&pdev->dev, "pclk clock not found.\n");
  		ret = PTR_ERR(xqspi->pclk);
-@@ -657,24 +735,36 @@ static int zynq_qspi_probe(struct platform_device *pdev)
+@@ -658,24 +738,36 @@ static int zynq_qspi_probe(struct platform_device *pdev)
  
  	init_completion(&xqspi->data_completion);
  
@@ -2381,7 +2348,7 @@ index 8c4f4345c..68168e024 100644
  	}
  
  	ret = of_property_read_u32(np, "num-cs",
-@@ -684,29 +774,34 @@ static int zynq_qspi_probe(struct platform_device *pdev)
+@@ -685,29 +777,34 @@ static int zynq_qspi_probe(struct platform_device *pdev)
  	} else if (num_cs > ZYNQ_QSPI_MAX_NUM_CS) {
  		ret = -EINVAL;
  		dev_err(&pdev->dev, "only 2 chip selects are available\n");
@@ -2421,7 +2388,7 @@ index 8c4f4345c..68168e024 100644
  remove_ctlr:
  	spi_controller_put(ctlr);
  
-@@ -725,16 +820,12 @@ static int zynq_qspi_probe(struct platform_device *pdev)
+@@ -726,16 +823,12 @@ static int zynq_qspi_probe(struct platform_device *pdev)
   */
  static void zynq_qspi_remove(struct platform_device *pdev)
  {

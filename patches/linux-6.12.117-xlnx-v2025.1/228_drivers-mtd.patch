@@ -77,7 +77,7 @@ index 45d1153a0..6c72465e6 100644
  	return 0;
  }
 diff --git a/drivers/mtd/spi-nor/core.c b/drivers/mtd/spi-nor/core.c
-index d666e044b..7b56a91b0 100644
+index 2476fcae8..241ea1094 100644
 --- a/drivers/mtd/spi-nor/core.c
 +++ b/drivers/mtd/spi-nor/core.c
 @@ -21,6 +21,7 @@
@@ -392,7 +392,7 @@ index d666e044b..7b56a91b0 100644
  		struct spi_nor_erase_type *erase;
  		int i;
  
-@@ -1310,6 +1465,7 @@ void spi_nor_unlock_and_unprep(struct spi_nor *nor)
+@@ -1313,6 +1468,7 @@ void spi_nor_unlock_and_unprep(struct spi_nor *nor)
  /* Internal locking helpers for program and erase operations */
  static bool spi_nor_rww_start_pe(struct spi_nor *nor, loff_t start, size_t len)
  {
@@ -400,7 +400,7 @@ index d666e044b..7b56a91b0 100644
  	struct spi_nor_rww *rww = &nor->rww;
  	unsigned int used_banks = 0;
  	bool started = false;
-@@ -1321,7 +1477,7 @@ static bool spi_nor_rww_start_pe(struct spi_nor *nor, loff_t start, size_t len)
+@@ -1324,7 +1480,7 @@ static bool spi_nor_rww_start_pe(struct spi_nor *nor, loff_t start, size_t len)
  	if (rww->ongoing_io || rww->ongoing_rd || rww->ongoing_pe)
  		goto busy;
  
@@ -409,7 +409,7 @@ index d666e044b..7b56a91b0 100644
  	for (bank = first; bank <= last; bank++) {
  		if (rww->used_banks & BIT(bank))
  			goto busy;
-@@ -1340,13 +1496,14 @@ static bool spi_nor_rww_start_pe(struct spi_nor *nor, loff_t start, size_t len)
+@@ -1343,13 +1499,14 @@ static bool spi_nor_rww_start_pe(struct spi_nor *nor, loff_t start, size_t len)
  
  static void spi_nor_rww_end_pe(struct spi_nor *nor, loff_t start, size_t len)
  {
@@ -425,7 +425,7 @@ index d666e044b..7b56a91b0 100644
  	for (bank = first; bank <= last; bank++)
  		rww->used_banks &= ~BIT(bank);
  
-@@ -1387,6 +1544,7 @@ static void spi_nor_unlock_and_unprep_pe(struct spi_nor *nor, loff_t start, size
+@@ -1393,6 +1550,7 @@ static void spi_nor_unlock_and_unprep_pe(struct spi_nor *nor, loff_t start, size
  /* Internal locking helpers for read operations */
  static bool spi_nor_rww_start_rd(struct spi_nor *nor, loff_t start, size_t len)
  {
@@ -433,7 +433,7 @@ index d666e044b..7b56a91b0 100644
  	struct spi_nor_rww *rww = &nor->rww;
  	unsigned int used_banks = 0;
  	bool started = false;
-@@ -1398,7 +1556,7 @@ static bool spi_nor_rww_start_rd(struct spi_nor *nor, loff_t start, size_t len)
+@@ -1404,7 +1562,7 @@ static bool spi_nor_rww_start_rd(struct spi_nor *nor, loff_t start, size_t len)
  	if (rww->ongoing_io || rww->ongoing_rd)
  		goto busy;
  
@@ -442,7 +442,7 @@ index d666e044b..7b56a91b0 100644
  	for (bank = first; bank <= last; bank++) {
  		if (rww->used_banks & BIT(bank))
  			goto busy;
-@@ -1418,13 +1576,14 @@ static bool spi_nor_rww_start_rd(struct spi_nor *nor, loff_t start, size_t len)
+@@ -1424,13 +1582,14 @@ static bool spi_nor_rww_start_rd(struct spi_nor *nor, loff_t start, size_t len)
  
  static void spi_nor_rww_end_rd(struct spi_nor *nor, loff_t start, size_t len)
  {
@@ -458,7 +458,7 @@ index d666e044b..7b56a91b0 100644
  	for (bank = first; bank <= last; bank++)
  		nor->rww.used_banks &= ~BIT(bank);
  
-@@ -1468,7 +1627,11 @@ static void spi_nor_unlock_and_unprep_rd(struct spi_nor *nor, loff_t start, size
+@@ -1477,7 +1636,11 @@ static void spi_nor_unlock_and_unprep_rd(struct spi_nor *nor, loff_t start, size
   */
  int spi_nor_erase_sector(struct spi_nor *nor, u32 addr)
  {
@@ -471,7 +471,7 @@ index d666e044b..7b56a91b0 100644
  
  	if (nor->spimem) {
  		struct spi_mem_op op =
-@@ -1623,7 +1786,8 @@ static int spi_nor_init_erase_cmd_list(struct spi_nor *nor,
+@@ -1632,7 +1795,8 @@ static int spi_nor_init_erase_cmd_list(struct spi_nor *nor,
  				       struct list_head *erase_list,
  				       u64 addr, u32 len)
  {
@@ -481,7 +481,7 @@ index d666e044b..7b56a91b0 100644
  	const struct spi_nor_erase_type *erase, *prev_erase = NULL;
  	struct spi_nor_erase_region *region;
  	struct spi_nor_erase_command *cmd = NULL;
-@@ -1698,12 +1862,6 @@ static int spi_nor_erase_multi_sectors(struct spi_nor *nor, u64 addr, u32 len)
+@@ -1707,12 +1871,6 @@ static int spi_nor_erase_multi_sectors(struct spi_nor *nor, u64 addr, u32 len)
  			if (ret)
  				goto destroy_erase_cmd_list;
  
@@ -494,7 +494,7 @@ index d666e044b..7b56a91b0 100644
  			ret = spi_nor_erase_sector(nor, addr);
  			spi_nor_unlock_device(nor);
  			if (ret)
-@@ -1744,6 +1902,14 @@ static int spi_nor_erase_dice(struct spi_nor *nor, loff_t addr,
+@@ -1753,6 +1911,14 @@ static int spi_nor_erase_dice(struct spi_nor *nor, loff_t addr,
  		      (unsigned long)(nor->mtd.size / SZ_2M));
  
  	do {
@@ -509,7 +509,7 @@ index d666e044b..7b56a91b0 100644
  		ret = spi_nor_lock_device(nor);
  		if (ret)
  			return ret;
-@@ -1754,7 +1920,7 @@ static int spi_nor_erase_dice(struct spi_nor *nor, loff_t addr,
+@@ -1763,7 +1929,7 @@ static int spi_nor_erase_dice(struct spi_nor *nor, loff_t addr,
  			return ret;
  		}
  
@@ -518,7 +518,7 @@ index d666e044b..7b56a91b0 100644
  
  		spi_nor_unlock_device(nor);
  		if (ret)
-@@ -1779,14 +1945,19 @@ static int spi_nor_erase_dice(struct spi_nor *nor, loff_t addr,
+@@ -1788,14 +1954,19 @@ static int spi_nor_erase_dice(struct spi_nor *nor, loff_t addr,
  static int spi_nor_erase(struct mtd_info *mtd, struct erase_info *instr)
  {
  	struct spi_nor *nor = mtd_to_spi_nor(mtd);
@@ -540,7 +540,7 @@ index d666e044b..7b56a91b0 100644
  
  	if (spi_nor_has_uniform_erase(nor)) {
  		div_u64_rem(instr->len, mtd->erasesize, &rem);
-@@ -1809,32 +1980,71 @@ static int spi_nor_erase(struct mtd_info *mtd, struct erase_info *instr)
+@@ -1818,32 +1989,71 @@ static int spi_nor_erase(struct mtd_info *mtd, struct erase_info *instr)
  	if (ret)
  		return ret;
  
@@ -625,7 +625,7 @@ index d666e044b..7b56a91b0 100644
  			spi_nor_unlock_device(nor);
  			if (ret)
  				goto erase_err;
-@@ -1845,18 +2055,60 @@ static int spi_nor_erase(struct mtd_info *mtd, struct erase_info *instr)
+@@ -1854,18 +2064,60 @@ static int spi_nor_erase(struct mtd_info *mtd, struct erase_info *instr)
  
  			addr += mtd->erasesize;
  			len -= mtd->erasesize;
@@ -690,7 +690,7 @@ index d666e044b..7b56a91b0 100644
  	spi_nor_unlock_and_unprep_pe(nor, instr->addr, instr->len);
  
  	return ret;
-@@ -1989,6 +2241,9 @@ static const struct flash_info *spi_nor_match_id(struct spi_nor *nor,
+@@ -1998,6 +2250,9 @@ static const struct flash_info *spi_nor_match_id(struct spi_nor *nor,
  	const struct flash_info *part;
  	unsigned int i, j;
  
@@ -700,7 +700,7 @@ index d666e044b..7b56a91b0 100644
  	for (i = 0; i < ARRAY_SIZE(manufacturers); i++) {
  		for (j = 0; j < manufacturers[i]->nparts; j++) {
  			part = &manufacturers[i]->parts[j];
-@@ -2111,23 +2366,149 @@ static int spi_nor_read(struct mtd_info *mtd, loff_t from, size_t len,
+@@ -2120,23 +2375,149 @@ static int spi_nor_read(struct mtd_info *mtd, loff_t from, size_t len,
  			size_t *retlen, u_char *buf)
  {
  	struct spi_nor *nor = mtd_to_spi_nor(mtd);
@@ -856,7 +856,7 @@ index d666e044b..7b56a91b0 100644
  
  		if (ret == 0) {
  			/* We shouldn't see 0-length reads */
-@@ -2137,17 +2518,44 @@ static int spi_nor_read(struct mtd_info *mtd, loff_t from, size_t len,
+@@ -2146,17 +2527,44 @@ static int spi_nor_read(struct mtd_info *mtd, loff_t from, size_t len,
  		if (ret < 0)
  			goto read_err;
  
@@ -904,7 +904,7 @@ index d666e044b..7b56a91b0 100644
  	return ret;
  }
  
-@@ -2161,6 +2569,8 @@ static int spi_nor_read(struct mtd_info *mtd, loff_t from, size_t len,
+@@ -2170,6 +2578,8 @@ static int spi_nor_read(struct mtd_info *mtd, loff_t from, size_t len,
  static int spi_nor_octal_dtr_write(struct spi_nor *nor, loff_t to, size_t len,
  				   const u8 *buf)
  {
@@ -913,7 +913,7 @@ index d666e044b..7b56a91b0 100644
  	u8 *tmp_buf;
  	size_t bytes_written;
  	loff_t start, end;
-@@ -2169,11 +2579,14 @@ static int spi_nor_octal_dtr_write(struct spi_nor *nor, loff_t to, size_t len,
+@@ -2178,11 +2588,14 @@ static int spi_nor_octal_dtr_write(struct spi_nor *nor, loff_t to, size_t len,
  	if (IS_ALIGNED(to, 2) && IS_ALIGNED(len, 2))
  		return spi_nor_write_data(nor, to, len, buf);
  
@@ -930,7 +930,7 @@ index d666e044b..7b56a91b0 100644
  
  	start = round_down(to, 2);
  	end = round_up(to + len, 2);
-@@ -2222,39 +2635,147 @@ static int spi_nor_write(struct mtd_info *mtd, loff_t to, size_t len,
+@@ -2231,39 +2644,147 @@ static int spi_nor_write(struct mtd_info *mtd, loff_t to, size_t len,
  	size_t *retlen, const u_char *buf)
  {
  	struct spi_nor *nor = mtd_to_spi_nor(mtd);
@@ -1089,7 +1089,7 @@ index d666e044b..7b56a91b0 100644
  		spi_nor_unlock_device(nor);
  		if (ret < 0)
  			goto write_err;
-@@ -2265,11 +2786,28 @@ static int spi_nor_write(struct mtd_info *mtd, loff_t to, size_t len,
+@@ -2274,11 +2795,28 @@ static int spi_nor_write(struct mtd_info *mtd, loff_t to, size_t len,
  			goto write_err;
  		*retlen += written;
  		i += written;
@@ -1119,7 +1119,7 @@ index d666e044b..7b56a91b0 100644
  	return ret;
  }
  
-@@ -2386,7 +2924,7 @@ static int spi_nor_spimem_check_op(struct spi_nor *nor,
+@@ -2395,7 +2933,7 @@ static int spi_nor_spimem_check_op(struct spi_nor *nor,
  	 */
  	op->addr.nbytes = 4;
  	if (!spi_mem_supports_op(nor->spimem, op)) {
@@ -1128,7 +1128,7 @@ index d666e044b..7b56a91b0 100644
  			return -EOPNOTSUPP;
  
  		/* If flash size <= 16MB, 3 address bytes are sufficient */
-@@ -2450,7 +2988,7 @@ static int spi_nor_spimem_check_pp(struct spi_nor *nor,
+@@ -2459,7 +2997,7 @@ static int spi_nor_spimem_check_pp(struct spi_nor *nor,
  static void
  spi_nor_spimem_adjust_hwcaps(struct spi_nor *nor, u32 *hwcaps)
  {
@@ -1137,7 +1137,7 @@ index d666e044b..7b56a91b0 100644
  	unsigned int cap;
  
  	/* X-X-X modes are not supported yet, mask them all. */
-@@ -2550,6 +3088,7 @@ static int spi_nor_select_read(struct spi_nor *nor,
+@@ -2559,6 +3097,7 @@ static int spi_nor_select_read(struct spi_nor *nor,
  			       u32 shared_hwcaps)
  {
  	int cmd, best_match = fls(shared_hwcaps & SNOR_HWCAPS_READ_MASK) - 1;
@@ -1145,7 +1145,7 @@ index d666e044b..7b56a91b0 100644
  	const struct spi_nor_read_command *read;
  
  	if (best_match < 0)
-@@ -2559,7 +3098,7 @@ static int spi_nor_select_read(struct spi_nor *nor,
+@@ -2568,7 +3107,7 @@ static int spi_nor_select_read(struct spi_nor *nor,
  	if (cmd < 0)
  		return -EINVAL;
  
@@ -1154,7 +1154,7 @@ index d666e044b..7b56a91b0 100644
  	nor->read_opcode = read->opcode;
  	nor->read_proto = read->proto;
  
-@@ -2580,6 +3119,7 @@ static int spi_nor_select_read(struct spi_nor *nor,
+@@ -2589,6 +3128,7 @@ static int spi_nor_select_read(struct spi_nor *nor,
  static int spi_nor_select_pp(struct spi_nor *nor,
  			     u32 shared_hwcaps)
  {
@@ -1162,7 +1162,7 @@ index d666e044b..7b56a91b0 100644
  	int cmd, best_match = fls(shared_hwcaps & SNOR_HWCAPS_PP_MASK) - 1;
  	const struct spi_nor_pp_command *pp;
  
-@@ -2590,7 +3130,7 @@ static int spi_nor_select_pp(struct spi_nor *nor,
+@@ -2599,7 +3139,7 @@ static int spi_nor_select_pp(struct spi_nor *nor,
  	if (cmd < 0)
  		return -EINVAL;
  
@@ -1171,7 +1171,7 @@ index d666e044b..7b56a91b0 100644
  	nor->program_opcode = pp->opcode;
  	nor->write_proto = pp->proto;
  	return 0;
-@@ -2655,7 +3195,8 @@ spi_nor_select_uniform_erase(struct spi_nor_erase_map *map)
+@@ -2664,7 +3204,8 @@ spi_nor_select_uniform_erase(struct spi_nor_erase_map *map)
  
  static int spi_nor_select_erase(struct spi_nor *nor)
  {
@@ -1181,7 +1181,7 @@ index d666e044b..7b56a91b0 100644
  	const struct spi_nor_erase_type *erase = NULL;
  	struct mtd_info *mtd = &nor->mtd;
  	int i;
-@@ -2673,7 +3214,15 @@ static int spi_nor_select_erase(struct spi_nor *nor)
+@@ -2682,7 +3223,15 @@ static int spi_nor_select_erase(struct spi_nor *nor)
  		if (!erase)
  			return -EINVAL;
  		nor->erase_opcode = erase->opcode;
@@ -1198,7 +1198,7 @@ index d666e044b..7b56a91b0 100644
  		return 0;
  	}
  
-@@ -2691,14 +3240,28 @@ static int spi_nor_select_erase(struct spi_nor *nor)
+@@ -2700,14 +3249,28 @@ static int spi_nor_select_erase(struct spi_nor *nor)
  	if (!erase)
  		return -EINVAL;
  
@@ -1230,7 +1230,7 @@ index d666e044b..7b56a91b0 100644
  	} else if (nor->read_proto == SNOR_PROTO_8_8_8_DTR) {
  		/*
  		 * In 8D-8D-8D mode, one byte takes half a cycle to transfer. So
-@@ -2719,9 +3282,67 @@ static int spi_nor_set_addr_nbytes(struct spi_nor *nor)
+@@ -2728,9 +3291,67 @@ static int spi_nor_set_addr_nbytes(struct spi_nor *nor)
  		nor->addr_nbytes = 3;
  	}
  
@@ -1301,7 +1301,7 @@ index d666e044b..7b56a91b0 100644
  	}
  
  	if (nor->addr_nbytes > SPI_NOR_MAX_ADDR_NBYTES) {
-@@ -2741,7 +3362,7 @@ static int spi_nor_set_addr_nbytes(struct spi_nor *nor)
+@@ -2750,7 +3371,7 @@ static int spi_nor_set_addr_nbytes(struct spi_nor *nor)
  static int spi_nor_setup(struct spi_nor *nor,
  			 const struct spi_nor_hwcaps *hwcaps)
  {
@@ -1310,7 +1310,7 @@ index d666e044b..7b56a91b0 100644
  	u32 ignored_mask, shared_mask;
  	int err;
  
-@@ -2825,7 +3446,7 @@ static void spi_nor_manufacturer_init_params(struct spi_nor *nor)
+@@ -2834,7 +3455,7 @@ static void spi_nor_manufacturer_init_params(struct spi_nor *nor)
   */
  static void spi_nor_no_sfdp_init_params(struct spi_nor *nor)
  {
@@ -1319,7 +1319,7 @@ index d666e044b..7b56a91b0 100644
  	struct spi_nor_erase_map *map = &params->erase_map;
  	const struct flash_info *info = nor->info;
  	const u8 no_sfdp_flags = info->no_sfdp_flags;
-@@ -2895,6 +3516,7 @@ static void spi_nor_no_sfdp_init_params(struct spi_nor *nor)
+@@ -2904,6 +3525,7 @@ static void spi_nor_no_sfdp_init_params(struct spi_nor *nor)
   */
  static void spi_nor_init_flags(struct spi_nor *nor)
  {
@@ -1327,7 +1327,7 @@ index d666e044b..7b56a91b0 100644
  	struct device_node *np = spi_nor_get_flash_node(nor);
  	const u16 flags = nor->info->flags;
  
-@@ -2916,13 +3538,21 @@ static void spi_nor_init_flags(struct spi_nor *nor)
+@@ -2925,13 +3547,21 @@ static void spi_nor_init_flags(struct spi_nor *nor)
  			nor->flags |= SNOR_F_HAS_SR_TB_BIT6;
  	}
  
@@ -1350,7 +1350,7 @@ index d666e044b..7b56a91b0 100644
  	    !nor->controller_ops)
  		nor->flags |= SNOR_F_RWW;
  }
-@@ -2956,8 +3586,11 @@ static void spi_nor_init_fixup_flags(struct spi_nor *nor)
+@@ -2965,8 +3595,11 @@ static void spi_nor_init_fixup_flags(struct spi_nor *nor)
   */
  static int spi_nor_late_init_params(struct spi_nor *nor)
  {
@@ -1364,7 +1364,7 @@ index d666e044b..7b56a91b0 100644
  
  	if (nor->manufacturer && nor->manufacturer->fixups &&
  	    nor->manufacturer->fixups->late_init) {
-@@ -2975,8 +3608,8 @@ static int spi_nor_late_init_params(struct spi_nor *nor)
+@@ -2984,8 +3617,8 @@ static int spi_nor_late_init_params(struct spi_nor *nor)
  			return ret;
  	}
  
@@ -1375,7 +1375,7 @@ index d666e044b..7b56a91b0 100644
  
  	/* Default method kept for backward compatibility. */
  	if (!params->set_4byte_addr_mode)
-@@ -2988,12 +3621,61 @@ static int spi_nor_late_init_params(struct spi_nor *nor)
+@@ -2997,12 +3630,61 @@ static int spi_nor_late_init_params(struct spi_nor *nor)
  	 * NOR protection support. When locking_ops are not provided, we pick
  	 * the default ones.
  	 */
@@ -1438,7 +1438,7 @@ index d666e044b..7b56a91b0 100644
  	return 0;
  }
  
-@@ -3007,12 +3689,13 @@ static int spi_nor_late_init_params(struct spi_nor *nor)
+@@ -3016,12 +3698,13 @@ static int spi_nor_late_init_params(struct spi_nor *nor)
   */
  static void spi_nor_sfdp_init_params_deprecated(struct spi_nor *nor)
  {
@@ -1454,7 +1454,7 @@ index d666e044b..7b56a91b0 100644
  		nor->flags &= ~SNOR_F_4B_OPCODES;
  	}
  }
-@@ -3047,7 +3730,7 @@ static void spi_nor_init_params_deprecated(struct spi_nor *nor)
+@@ -3056,7 +3739,7 @@ static void spi_nor_init_params_deprecated(struct spi_nor *nor)
   */
  static void spi_nor_init_default_params(struct spi_nor *nor)
  {
@@ -1463,7 +1463,7 @@ index d666e044b..7b56a91b0 100644
  	const struct flash_info *info = nor->info;
  	struct device_node *np = spi_nor_get_flash_node(nor);
  
-@@ -3129,12 +3812,15 @@ static void spi_nor_init_default_params(struct spi_nor *nor)
+@@ -3138,12 +3821,15 @@ static void spi_nor_init_default_params(struct spi_nor *nor)
   */
  static int spi_nor_init_params(struct spi_nor *nor)
  {
@@ -1481,7 +1481,7 @@ index d666e044b..7b56a91b0 100644
  	spi_nor_init_default_params(nor);
  
  	if (spi_nor_needs_sfdp(nor)) {
-@@ -3153,7 +3839,7 @@ static int spi_nor_init_params(struct spi_nor *nor)
+@@ -3162,7 +3848,7 @@ static int spi_nor_init_params(struct spi_nor *nor)
  	if (ret)
  		return ret;
  
@@ -1490,7 +1490,7 @@ index d666e044b..7b56a91b0 100644
  		return -EINVAL;
  
  	return 0;
-@@ -3167,9 +3853,10 @@ static int spi_nor_init_params(struct spi_nor *nor)
+@@ -3176,9 +3862,10 @@ static int spi_nor_init_params(struct spi_nor *nor)
   */
  static int spi_nor_set_octal_dtr(struct spi_nor *nor, bool enable)
  {
@@ -1503,7 +1503,7 @@ index d666e044b..7b56a91b0 100644
  		return 0;
  
  	if (!(nor->read_proto == SNOR_PROTO_8_8_8_DTR &&
-@@ -3179,10 +3866,22 @@ static int spi_nor_set_octal_dtr(struct spi_nor *nor, bool enable)
+@@ -3188,10 +3875,22 @@ static int spi_nor_set_octal_dtr(struct spi_nor *nor, bool enable)
  	if (!(nor->flags & SNOR_F_IO_MODE_EN_VOLATILE))
  		return 0;
  
@@ -1529,7 +1529,7 @@ index d666e044b..7b56a91b0 100644
  	if (enable)
  		nor->reg_proto = SNOR_PROTO_8_8_8_DTR;
  	else
-@@ -3199,14 +3898,46 @@ static int spi_nor_set_octal_dtr(struct spi_nor *nor, bool enable)
+@@ -3208,14 +3907,46 @@ static int spi_nor_set_octal_dtr(struct spi_nor *nor, bool enable)
   */
  static int spi_nor_quad_enable(struct spi_nor *nor)
  {
@@ -1582,7 +1582,7 @@ index d666e044b..7b56a91b0 100644
  }
  
  /**
-@@ -3218,7 +3949,7 @@ static int spi_nor_quad_enable(struct spi_nor *nor)
+@@ -3227,7 +3958,7 @@ static int spi_nor_quad_enable(struct spi_nor *nor)
   */
  int spi_nor_set_4byte_addr_mode(struct spi_nor *nor, bool enable)
  {
@@ -1591,7 +1591,7 @@ index d666e044b..7b56a91b0 100644
  	int ret;
  
  	if (enable) {
-@@ -3250,7 +3981,16 @@ int spi_nor_set_4byte_addr_mode(struct spi_nor *nor, bool enable)
+@@ -3259,7 +3990,16 @@ int spi_nor_set_4byte_addr_mode(struct spi_nor *nor, bool enable)
  
  static int spi_nor_init(struct spi_nor *nor)
  {
@@ -1609,7 +1609,7 @@ index d666e044b..7b56a91b0 100644
  
  	err = spi_nor_set_octal_dtr(nor, true);
  	if (err) {
-@@ -3281,8 +4021,29 @@ static int spi_nor_init(struct spi_nor *nor)
+@@ -3290,8 +4030,29 @@ static int spi_nor_init(struct spi_nor *nor)
  
  	if (nor->addr_nbytes == 4 &&
  	    nor->read_proto != SNOR_PROTO_8_8_8_DTR &&
@@ -1641,7 +1641,7 @@ index d666e044b..7b56a91b0 100644
  
  	return 0;
  }
-@@ -3357,6 +4118,10 @@ static void spi_nor_resume(struct mtd_info *mtd)
+@@ -3366,6 +4127,10 @@ static void spi_nor_resume(struct mtd_info *mtd)
  	struct device *dev = nor->dev;
  	int ret;
  
@@ -1652,7 +1652,7 @@ index d666e044b..7b56a91b0 100644
  	/* re-initialize the nor chip */
  	ret = spi_nor_init(nor);
  	if (ret)
-@@ -3397,18 +4162,46 @@ static void spi_nor_put_device(struct mtd_info *mtd)
+@@ -3406,18 +4171,46 @@ static void spi_nor_put_device(struct mtd_info *mtd)
  static void spi_nor_restore(struct spi_nor *nor)
  {
  	int ret;
@@ -1705,7 +1705,7 @@ index d666e044b..7b56a91b0 100644
  	}
  
  	if (nor->flags & SNOR_F_SOFT_RESET)
-@@ -3486,7 +4279,8 @@ spi_nor_get_region_erasesize(const struct spi_nor_erase_region *region,
+@@ -3495,7 +4288,8 @@ spi_nor_get_region_erasesize(const struct spi_nor_erase_region *region,
  
  static int spi_nor_set_mtd_eraseregions(struct spi_nor *nor)
  {
@@ -1715,7 +1715,7 @@ index d666e044b..7b56a91b0 100644
  	const struct spi_nor_erase_region *region = map->regions;
  	struct mtd_erase_region_info *mtd_region;
  	struct mtd_info *mtd = &nor->mtd;
-@@ -3516,8 +4310,11 @@ static int spi_nor_set_mtd_eraseregions(struct spi_nor *nor)
+@@ -3525,8 +4319,11 @@ static int spi_nor_set_mtd_eraseregions(struct spi_nor *nor)
  
  static int spi_nor_set_mtd_info(struct spi_nor *nor)
  {
@@ -1727,7 +1727,7 @@ index d666e044b..7b56a91b0 100644
  
  	spi_nor_set_mtd_locking_ops(nor);
  	spi_nor_set_mtd_otp_ops(nor);
-@@ -3534,9 +4331,22 @@ static int spi_nor_set_mtd_info(struct spi_nor *nor)
+@@ -3543,9 +4340,22 @@ static int spi_nor_set_mtd_info(struct spi_nor *nor)
  		mtd->flags |= MTD_NO_ERASE;
  	else
  		mtd->_erase = spi_nor_erase;
@@ -1753,7 +1753,7 @@ index d666e044b..7b56a91b0 100644
  	mtd->_read = spi_nor_read;
  	/* Might be already set by some SST flashes. */
  	if (!mtd->_write)
-@@ -3554,20 +4364,19 @@ static int spi_nor_set_mtd_info(struct spi_nor *nor)
+@@ -3563,20 +4373,19 @@ static int spi_nor_set_mtd_info(struct spi_nor *nor)
  
  static int spi_nor_hw_reset(struct spi_nor *nor)
  {
@@ -1781,7 +1781,7 @@ index d666e044b..7b56a91b0 100644
  	usleep_range(1000, 1200);
  
  	return 0;
-@@ -3593,7 +4402,7 @@ int spi_nor_scan(struct spi_nor *nor, const char *name,
+@@ -3602,7 +4411,7 @@ int spi_nor_scan(struct spi_nor *nor, const char *name,
  	 * We need the bounce buffer early to read/write registers when going
  	 * through the spi-mem layer (buffers have to be DMA-able).
  	 * For spi-mem drivers, we'll reallocate a new buffer if
@@ -1790,7 +1790,7 @@ index d666e044b..7b56a91b0 100644
  	 * shouldn't happen before long since NOR pages are usually less
  	 * than 1KB) after spi_nor_scan() returns.
  	 */
-@@ -3653,13 +4462,14 @@ EXPORT_SYMBOL_GPL(spi_nor_scan);
+@@ -3662,13 +4471,14 @@ EXPORT_SYMBOL_GPL(spi_nor_scan);
  
  static int spi_nor_create_read_dirmap(struct spi_nor *nor)
  {
@@ -1806,7 +1806,7 @@ index d666e044b..7b56a91b0 100644
  	};
  	struct spi_mem_op *op = &info.op_tmpl;
  
-@@ -3684,13 +4494,14 @@ static int spi_nor_create_read_dirmap(struct spi_nor *nor)
+@@ -3693,13 +4503,14 @@ static int spi_nor_create_read_dirmap(struct spi_nor *nor)
  
  static int spi_nor_create_write_dirmap(struct spi_nor *nor)
  {
@@ -1822,7 +1822,7 @@ index d666e044b..7b56a91b0 100644
  	};
  	struct spi_mem_op *op = &info.op_tmpl;
  
-@@ -3713,6 +4524,7 @@ static int spi_nor_create_write_dirmap(struct spi_nor *nor)
+@@ -3722,6 +4533,7 @@ static int spi_nor_create_write_dirmap(struct spi_nor *nor)
  
  static int spi_nor_probe(struct spi_mem *spimem)
  {
@@ -1830,7 +1830,7 @@ index d666e044b..7b56a91b0 100644
  	struct spi_device *spi = spimem->spi;
  	struct flash_platform_data *data = dev_get_platdata(&spi->dev);
  	struct spi_nor *nor;
-@@ -3732,6 +4544,9 @@ static int spi_nor_probe(struct spi_mem *spimem)
+@@ -3741,6 +4553,9 @@ static int spi_nor_probe(struct spi_mem *spimem)
  	nor->dev = &spi->dev;
  	spi_nor_set_flash_node(nor, spi->dev.of_node);
  
@@ -1840,7 +1840,7 @@ index d666e044b..7b56a91b0 100644
  	spi_mem_set_drvdata(spimem, nor);
  
  	if (data && data->name)
-@@ -3759,13 +4574,15 @@ static int spi_nor_probe(struct spi_mem *spimem)
+@@ -3768,13 +4583,15 @@ static int spi_nor_probe(struct spi_mem *spimem)
  
  	spi_nor_debugfs_register(nor);
  
@@ -1858,7 +1858,7 @@ index d666e044b..7b56a91b0 100644
  		devm_kfree(nor->dev, nor->bouncebuf);
  		nor->bouncebuf = devm_kmalloc(nor->dev,
  					      nor->bouncebuf_size,
-@@ -3800,6 +4617,10 @@ static void spi_nor_shutdown(struct spi_mem *spimem)
+@@ -3809,6 +4626,10 @@ static void spi_nor_shutdown(struct spi_mem *spimem)
  {
  	struct spi_nor *nor = spi_mem_get_drvdata(spimem);
  
@@ -3418,7 +3418,7 @@ index 9a729aa34..16a9a0375 100644
  
  	if (WARN_ON(!is_power_of_2(spi_nor_otp_region_len(nor))))
 diff --git a/drivers/mtd/spi-nor/sfdp.c b/drivers/mtd/spi-nor/sfdp.c
-index 20b791568..aef99fbf0 100644
+index d7e7ad147..d0cabe76b 100644
 --- a/drivers/mtd/spi-nor/sfdp.c
 +++ b/drivers/mtd/spi-nor/sfdp.c
 @@ -432,7 +432,7 @@ static void spi_nor_regions_sort_erase_types(struct spi_nor_erase_map *map)
@@ -3484,7 +3484,7 @@ index 20b791568..aef99fbf0 100644
  	struct spi_nor_pp_command *params_pp = params->page_programs;
  	struct spi_nor_erase_map *map = &params->erase_map;
  	struct spi_nor_erase_type *erase_type = map->erase_type;
-@@ -1183,6 +1187,7 @@ static int spi_nor_parse_4bait(struct spi_nor *nor,
+@@ -1184,6 +1188,7 @@ static int spi_nor_parse_4bait(struct spi_nor *nor,
  static int spi_nor_parse_profile1(struct spi_nor *nor,
  				  const struct sfdp_parameter_header *profile1_header)
  {
@@ -3492,7 +3492,7 @@ index 20b791568..aef99fbf0 100644
  	u32 *dwords, addr;
  	size_t len;
  	int ret;
-@@ -1205,14 +1210,14 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
+@@ -1209,14 +1214,14 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
  
  	 /* Set the Read Status Register dummy cycles and dummy address bytes. */
  	if (dwords[SFDP_DWORD(1)] & PROFILE1_DWORD1_RDSR_DUMMY)
@@ -3511,7 +3511,7 @@ index 20b791568..aef99fbf0 100644
  
  	/*
  	 * We don't know what speed the controller is running at. Find the
-@@ -1241,8 +1246,8 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
+@@ -1245,8 +1250,8 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
  	dummy = round_up(dummy, 2);
  
  	/* Update the fast read settings. */
@@ -3522,7 +3522,7 @@ index 20b791568..aef99fbf0 100644
  				  0, dummy, opcode,
  				  SNOR_PROTO_8_8_8_DTR);
  
-@@ -1250,7 +1255,7 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
+@@ -1254,7 +1259,7 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
  	 * Page Program is "Required Command" in the xSPI Profile 1.0. Update
  	 * the params->hwcaps.mask here.
  	 */
@@ -3531,7 +3531,7 @@ index 20b791568..aef99fbf0 100644
  
  out:
  	kfree(dwords);
-@@ -1271,7 +1276,7 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
+@@ -1276,7 +1281,7 @@ static int spi_nor_parse_profile1(struct spi_nor *nor,
  static int spi_nor_parse_sccr(struct spi_nor *nor,
  			      const struct sfdp_parameter_header *sccr_header)
  {
@@ -3540,7 +3540,7 @@ index 20b791568..aef99fbf0 100644
  	u32 *dwords, addr;
  	size_t len;
  	int ret;
-@@ -1322,7 +1327,7 @@ static int spi_nor_parse_sccr(struct spi_nor *nor,
+@@ -1330,7 +1335,7 @@ static int spi_nor_parse_sccr(struct spi_nor *nor,
  static int spi_nor_parse_sccr_mc(struct spi_nor *nor,
  				 const struct sfdp_parameter_header *sccr_mc_header)
  {
@@ -3549,7 +3549,7 @@ index 20b791568..aef99fbf0 100644
  	u32 *dwords, addr;
  	u8 i, n_dice;
  	size_t len;
-@@ -1571,7 +1576,15 @@ int spi_nor_parse_sfdp(struct spi_nor *nor)
+@@ -1579,7 +1584,15 @@ int spi_nor_parse_sfdp(struct spi_nor *nor)
  			break;
  
  		case SFDP_4BAIT_ID:

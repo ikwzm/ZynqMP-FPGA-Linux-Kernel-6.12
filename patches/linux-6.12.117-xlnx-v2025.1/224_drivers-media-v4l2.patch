@@ -1370,7 +1370,7 @@ index d67fd4038..7329d8b55 100644
  
  # Documented enum v4l2_ycbcr_encoding
 diff --git a/drivers/media/v4l2-core/v4l2-common.c b/drivers/media/v4l2-core/v4l2-common.c
-index 143ca5284..3fc78fbe8 100644
+index ce2bf5d83..80b47e297 100644
 --- a/drivers/media/v4l2-core/v4l2-common.c
 +++ b/drivers/media/v4l2-core/v4l2-common.c
 @@ -291,6 +291,7 @@ const struct v4l2_format_info *v4l2_format_info(u32 format)

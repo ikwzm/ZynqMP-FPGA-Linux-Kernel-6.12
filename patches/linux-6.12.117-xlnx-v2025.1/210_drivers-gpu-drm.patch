@@ -2164,10 +2164,10 @@ index d6550b54f..ac82b0e1f 100644
  		return ERR_PTR(-EINVAL);
  	}
 diff --git a/drivers/gpu/drm/panel/panel-simple.c b/drivers/gpu/drm/panel/panel-simple.c
-index e54b8f164..a5ab7638c 100644
+index e46504fb6..063704ec0 100644
 --- a/drivers/gpu/drm/panel/panel-simple.c
 +++ b/drivers/gpu/drm/panel/panel-simple.c
-@@ -5191,6 +5191,33 @@ static const struct panel_desc_dsi auo_b080uan01 = {
+@@ -5194,6 +5194,33 @@ static const struct panel_desc_dsi auo_b080uan01 = {
  	.lanes = 4,
  };
  
@@ -2201,7 +2201,7 @@ index e54b8f164..a5ab7638c 100644
  static const struct drm_display_mode boe_tv080wum_nl0_mode = {
  	.clock = 160000,
  	.hdisplay = 1200,
-@@ -5369,6 +5396,9 @@ static const struct of_device_id dsi_of_match[] = {
+@@ -5372,6 +5399,9 @@ static const struct of_device_id dsi_of_match[] = {
  	{
  		.compatible = "auo,b080uan01",
  		.data = &auo_b080uan01
