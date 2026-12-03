@@ -5836,8 +5836,8 @@ shell$ rm drivers/usb/dwc3/gadget.c.orig
 shell$ rm drivers/usb/dwc3/gadget.c.rej
 shell$ cp ../linux-6.12.117-xlnx-v2025.1/drivers/usb/dwc3/gadget.c drivers/usb/dwc3/gadget.c
 shell$ patch drivers/usb/dwc3/gadget.c << 'EOT'
---- drivers/usb/dwc3/gadget.c	2026-12-03 10:12:29.994385233 +0900
-+++ drivers/usb/dwc3/gadget.c	2026-12-03 10:02:26.315630604 +0900
+--- drivers/usb/dwc3/gadget.c	2026-12-03 12:16:48.802202187 +0900
++++ drivers/usb/dwc3/gadget.c	2026-12-03 12:20:32.433337822 +0900
 @@ -891,6 +891,54 @@
  	return 0;
  }
@@ -6056,6 +6056,15 @@ shell$ patch drivers/usb/dwc3/gadget.c << 'EOT'
  	    (dep->flags & DWC3_EP_STALL)) {
  		dep->flags |= DWC3_EP_DELAY_START;
  		return 0;
+@@ -2564,7 +2595,7 @@
+ 		if (!dep)
+ 			continue;
+ 
+-		dwc3_remove_requests(dwc, dep, -ESHUTDOWN);
++		dwc3_remove_requests(dwc, dep, -ESHUTDOWN, false);
+ 	}
+ }
+ 
 @@ -2967,6 +2998,7 @@
  {
  	struct dwc3_ep		*dep;
@@ -6113,12 +6122,11 @@ shell$ patch drivers/usb/dwc3/gadget.c << 'EOT'
  	    !usb_endpoint_xfer_isoc(dep->endpoint.desc))
  		__dwc3_gadget_kick_transfer(dep);
  
-@@ -4026,9 +4078,13 @@
+@@ -4026,9 +4078,12 @@
  
  static void dwc3_disconnect_gadget(struct dwc3 *dwc)
  {
 -	if (dwc->async_callbacks && dwc->gadget_driver->disconnect) {
-+{
 +	struct usb_gadget_driver *driver;
 +	struct usb_gadget *gadget;
 +
