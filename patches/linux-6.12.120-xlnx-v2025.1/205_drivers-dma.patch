@@ -5088,7 +5088,7 @@ index 000000000..73c8386a4
 +MODULE_DESCRIPTION("Xilinx Framebuffer driver");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/dma/xilinx/zynqmp_dma.c b/drivers/dma/xilinx/zynqmp_dma.c
-index 9ae46f119..167161d9a 100644
+index 1d6a12c7b..6f49115f5 100644
 --- a/drivers/dma/xilinx/zynqmp_dma.c
 +++ b/drivers/dma/xilinx/zynqmp_dma.c
 @@ -132,6 +132,9 @@

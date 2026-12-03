@@ -3219,7 +3219,7 @@ index 000000000..fcc6bf43c
 +
 +#endif /* XILINX_AXIENET_EOE_H */
 diff --git a/drivers/net/ethernet/xilinx/xilinx_axienet_main.c b/drivers/net/ethernet/xilinx/xilinx_axienet_main.c
-index 76970a806..8014aa79e 100644
+index f0ca5eab9..8014aa79e 100644
 --- a/drivers/net/ethernet/xilinx/xilinx_axienet_main.c
 +++ b/drivers/net/ethernet/xilinx/xilinx_axienet_main.c
 @@ -28,6 +28,7 @@
@@ -3301,7 +3301,7 @@ index 76970a806..8014aa79e 100644
  
  /* Option table for setting up Axi Ethernet hardware options */
  static struct axienet_option axienet_options[] = {
-@@ -140,38 +169,62 @@ static struct skbuf_dma_descriptor *axienet_get_tx_desc(struct axienet_local *lp
+@@ -140,78 +169,62 @@ static struct skbuf_dma_descriptor *axienet_get_tx_desc(struct axienet_local *lp
  	return lp->tx_skb_ring[i & (TX_BD_NUM_MAX - 1)];
  }
  
@@ -3326,6 +3326,17 @@ index 76970a806..8014aa79e 100644
 -	if (lp->features & XAE_FEATURE_DMA_64BIT)
 -		desc->phys_msb = upper_32_bits(addr);
 -}
+-
+-static dma_addr_t desc_get_phys_addr(struct axienet_local *lp,
+-				     struct axidma_bd *desc)
+-{
+-	dma_addr_t ret = desc->phys;
+-
+-	if (lp->features & XAE_FEATURE_DMA_64BIT)
+-		ret |= ((dma_addr_t)desc->phys_msb << 16) << 16;
+-
+-	return ret;
+-}
 +/* Option table for setting up Axi Ethernet hardware options */
 +static struct xxvenet_option xxvenet_options[] = {
 +	{ /* Turn on FCS stripping on receive packets */
@@ -3348,10 +3359,19 @@ index 76970a806..8014aa79e 100644
 +	{}
 +};
  
--static dma_addr_t desc_get_phys_addr(struct axienet_local *lp,
--				     struct axidma_bd *desc)
+-/**
+- * axienet_free_tx_bufs - Release the buffers still held by the TX ring
+- * @lp:		Pointer to the axienet_local structure
+- *
+- * Unmap every descriptor whose mapping is still live, free any skb still
+- * attached, and clear the descriptor for reuse.  axienet_free_tx_chain()
+- * clears cntrl when it reclaims a descriptor, so a non-zero value means
+- * the mapping is live.  The DMA engine must be stopped.
+- */
+-static void axienet_free_tx_bufs(struct axienet_local *lp)
 -{
--	dma_addr_t ret = desc->phys;
+-	struct axidma_bd *cur_p;
+-	u32 i;
 +/* Option table for setting up MRMAC hardware options */
 +static struct xxvenet_option mrmacenet_options[] = {
 +	{ /* Turn on FCS stripping on receive packets */
@@ -3374,13 +3394,33 @@ index 76970a806..8014aa79e 100644
 +	{}
 +};
  
--	if (lp->features & XAE_FEATURE_DMA_64BIT)
--		ret |= ((dma_addr_t)desc->phys_msb << 16) << 16;
+-	for (i = 0; i < lp->tx_bd_num; i++) {
+-		cur_p = &lp->tx_bd_v[i];
+-		if (cur_p->cntrl) {
+-			dma_addr_t addr = desc_get_phys_addr(lp, cur_p);
 +struct axienet_ethtools_stat {
 +	const char *name;
 +};
  
--	return ret;
+-			dma_unmap_single(lp->dev, addr,
+-					 (cur_p->cntrl &
+-					  XAXIDMA_BD_CTRL_LENGTH_MASK),
+-					 DMA_TO_DEVICE);
+-		}
+-		/* not reclaimed by axienet_free_tx_chain(), so a drop */
+-		if (cur_p->skb)
+-			dev_kfree_skb_any(cur_p->skb);
+-		cur_p->phys = 0;
+-		cur_p->phys_msb = 0;
+-		cur_p->cntrl = 0;
+-		cur_p->status = 0;
+-		cur_p->app0 = 0;
+-		cur_p->app1 = 0;
+-		cur_p->app2 = 0;
+-		cur_p->app3 = 0;
+-		cur_p->app4 = 0;
+-		cur_p->skb = NULL;
+-	}
 -}
 +static struct axienet_ethtools_stat axienet_get_ethtools_strings_stats[] = {
 +	{ "tx_packets" },
@@ -3393,7 +3433,7 @@ index 76970a806..8014aa79e 100644
  
  /**
   * axienet_dma_bd_release - Release buffer descriptor rings
-@@ -181,46 +234,26 @@ static dma_addr_t desc_get_phys_addr(struct axienet_local *lp,
+@@ -221,56 +234,26 @@ static void axienet_free_tx_bufs(struct axienet_local *lp)
   * axienet_dma_bd_init. axienet_dma_bd_release is called when Axi Ethernet
   * driver stop api is called.
   */
@@ -3403,11 +3443,18 @@ index 76970a806..8014aa79e 100644
  	int i;
  	struct axienet_local *lp = netdev_priv(ndev);
  
--	/* If we end up here, tx_bd_v must have been DMA allocated. */
+-	/* tx_bd_v is NULL if axienet_dma_bd_init() did not get as far as
+-	 * allocating it, and is cleared below once the ring is freed;
+-	 * dma_free_coherent() accepts NULL.
+-	 */
+-	if (lp->tx_bd_v)
+-		axienet_free_tx_bufs(lp);
+-
 -	dma_free_coherent(lp->dev,
 -			  sizeof(*lp->tx_bd_v) * lp->tx_bd_num,
 -			  lp->tx_bd_v,
 -			  lp->tx_bd_p);
+-	lp->tx_bd_v = NULL;
 -
 -	if (!lp->rx_bd_v)
 -		return;
@@ -3415,13 +3462,13 @@ index 76970a806..8014aa79e 100644
 -	for (i = 0; i < lp->rx_bd_num; i++) {
 -		dma_addr_t phys;
 -
--		/* A NULL skb means this descriptor has not been initialised
--		 * at all.
+-		/* A NULL skb means the descriptor holds no buffer: it was
+-		 * never filled, or axienet_rx_poll() took its skb and could
+-		 * not refill it, having already unmapped the old buffer.
+-		 * Such slots can sit anywhere in a ring that has been running.
 -		 */
 -		if (!lp->rx_bd_v[i].skb)
--			break;
--
--		dev_kfree_skb(lp->rx_bd_v[i].skb);
+-			continue;
 -
 -		/* For each descriptor, we programmed cntrl with the (non-zero)
 -		 * descriptor size, after it had been successfully allocated.
@@ -3432,6 +3479,8 @@ index 76970a806..8014aa79e 100644
 -			dma_unmap_single(lp->dev, phys,
 -					 lp->max_frm_size, DMA_FROM_DEVICE);
 -		}
+-
+-		dev_kfree_skb(lp->rx_bd_v[i].skb);
 +#ifdef CONFIG_AXIENET_HAS_MCDMA
 +	for_each_tx_dma_queue(lp, i) {
 +		axienet_mcdma_tx_bd_free(ndev, lp->dq[i]);
@@ -3452,10 +3501,11 @@ index 76970a806..8014aa79e 100644
 -			  sizeof(*lp->rx_bd_v) * lp->rx_bd_num,
 -			  lp->rx_bd_v,
 -			  lp->rx_bd_p);
+-	lp->rx_bd_v = NULL;
  }
  
  /**
-@@ -228,7 +261,7 @@ static void axienet_dma_bd_release(struct net_device *ndev)
+@@ -278,7 +261,7 @@ static void axienet_dma_bd_release(struct net_device *ndev)
   * @lp:		Pointer to the axienet_local structure
   * @coalesce_usec: Microseconds to convert into timer value
   */
@@ -3464,7 +3514,7 @@ index 76970a806..8014aa79e 100644
  {
  	u32 result;
  	u64 clk_rate = 125000000; /* arbitrary guess if no clock rate set */
-@@ -247,57 +280,59 @@ static u32 axienet_usec_to_timer(struct axienet_local *lp, u32 coalesce_usec)
+@@ -297,57 +280,59 @@ static u32 axienet_usec_to_timer(struct axienet_local *lp, u32 coalesce_usec)
  
  /**
   * axienet_dma_start - Set up DMA registers and start DMA operation
@@ -3541,7 +3591,7 @@ index 76970a806..8014aa79e 100644
   *
   * This function is called to initialize the Rx and Tx DMA descriptor
   * rings. This initializes the descriptors with required default values
-@@ -305,69 +340,28 @@ static void axienet_dma_start(struct axienet_local *lp)
+@@ -355,69 +340,28 @@ static void axienet_dma_start(struct axienet_local *lp)
   */
  static int axienet_dma_bd_init(struct net_device *ndev)
  {
@@ -3628,7 +3678,7 @@ index 76970a806..8014aa79e 100644
  }
  
  /**
-@@ -378,8 +372,8 @@ static int axienet_dma_bd_init(struct net_device *ndev)
+@@ -428,8 +372,8 @@ static int axienet_dma_bd_init(struct net_device *ndev)
   * This function is called to initialize the MAC address of the Axi Ethernet
   * core. It writes to the UAW0 and UAW1 registers of the core.
   */
@@ -3639,7 +3689,7 @@ index 76970a806..8014aa79e 100644
  {
  	struct axienet_local *lp = netdev_priv(ndev);
  
-@@ -388,6 +382,9 @@ static void axienet_set_mac_address(struct net_device *ndev,
+@@ -438,6 +382,9 @@ static void axienet_set_mac_address(struct net_device *ndev,
  	if (!is_valid_ether_addr(ndev->dev_addr))
  		eth_hw_addr_random(ndev);
  
@@ -3649,7 +3699,7 @@ index 76970a806..8014aa79e 100644
  	/* Set up unicast MAC address filter set its mac address */
  	axienet_iow(lp, XAE_UAW0_OFFSET,
  		    (ndev->dev_addr[0]) |
-@@ -431,12 +428,15 @@ static int netdev_set_mac_address(struct net_device *ndev, void *p)
+@@ -481,12 +428,15 @@ static int netdev_set_mac_address(struct net_device *ndev, void *p)
   * means whenever the multicast table entries need to be updated this
   * function gets called.
   */
@@ -3666,7 +3716,7 @@ index 76970a806..8014aa79e 100644
  	reg = axienet_ior(lp, XAE_FMI_OFFSET);
  	reg &= ~XAE_FMI_PM_MASK;
  	if (ndev->flags & IFF_PROMISC)
-@@ -558,8 +558,350 @@ static void axienet_refresh_stats(struct work_struct *work)
+@@ -608,8 +558,350 @@ static void axienet_refresh_stats(struct work_struct *work)
  	schedule_delayed_work(&lp->stats_work, 13 * HZ);
  }
  
@@ -3996,7 +4046,7 @@ index 76970a806..8014aa79e 100644
 +}
 +
 +static inline int xxv_gt_reset(struct net_device *ndev)
- {
++{
 +	struct axienet_local *lp = netdev_priv(ndev);
 +	u32 val;
 +
@@ -4013,12 +4063,12 @@ index 76970a806..8014aa79e 100644
 +}
 +
 +int __axienet_device_reset(struct axienet_dma_q *q)
-+{
+ {
 +	struct axienet_local *lp = q->lp;
  	u32 value;
  	int ret;
  
-@@ -575,24 +917,26 @@ static int __axienet_device_reset(struct axienet_local *lp)
+@@ -625,24 +917,26 @@ static int __axienet_device_reset(struct axienet_local *lp)
  	 * Note that even though both TX and RX have their own reset register,
  	 * they both reset the entire DMA core, so only one needs to be used.
  	 */
@@ -4054,7 +4104,7 @@ index 76970a806..8014aa79e 100644
  	}
  
  	/* Update statistics counters with new values */
-@@ -619,39 +963,40 @@ static int __axienet_device_reset(struct axienet_local *lp)
+@@ -669,39 +963,40 @@ static int __axienet_device_reset(struct axienet_local *lp)
  
  /**
   * axienet_dma_stop - Stop DMA operation
@@ -4108,7 +4158,7 @@ index 76970a806..8014aa79e 100644
  	axienet_unlock_mii(lp);
  }
  
-@@ -659,6 +1004,8 @@ static void axienet_dma_stop(struct axienet_local *lp)
+@@ -709,6 +1004,8 @@ static void axienet_dma_stop(struct axienet_local *lp)
   * axienet_device_reset - Reset and initialize the Axi Ethernet hardware.
   * @ndev:	Pointer to the net_device structure
   *
@@ -4117,7 +4167,7 @@ index 76970a806..8014aa79e 100644
   * This function is called to reset and initialize the Axi Ethernet core. This
   * is typically called during initialization. It does a reset of the Axi DMA
   * Rx/Tx channels and initializes the Axi DMA BDs. Since Axi DMA reset lines
-@@ -672,23 +1019,46 @@ static int axienet_device_reset(struct net_device *ndev)
+@@ -722,23 +1019,46 @@ static int axienet_device_reset(struct net_device *ndev)
  	u32 axienet_status;
  	struct axienet_local *lp = netdev_priv(ndev);
  	int ret;
@@ -4170,7 +4220,7 @@ index 76970a806..8014aa79e 100644
  
  		ret = axienet_dma_bd_init(ndev);
  		if (ret) {
-@@ -698,73 +1068,344 @@ static int axienet_device_reset(struct net_device *ndev)
+@@ -748,73 +1068,344 @@ static int axienet_device_reset(struct net_device *ndev)
  		}
  	}
  
@@ -4185,7 +4235,12 @@ index 76970a806..8014aa79e 100644
 +		axienet_status &= ~XAE_RCW1_RX_MASK;
 +		axienet_iow(lp, XAE_RCW1_OFFSET, axienet_status);
 +	}
-+
+ 
+-	axienet_status = axienet_ior(lp, XAE_IP_OFFSET);
+-	if (axienet_status & XAE_INT_RXRJECT_MASK)
+-		axienet_iow(lp, XAE_IS_OFFSET, XAE_INT_RXRJECT_MASK);
+-	axienet_iow(lp, XAE_IE_OFFSET, lp->eth_irq > 0 ?
+-		    XAE_INT_RECV_ERROR_MASK : 0);
 +	if (lp->axienet_config->mactype == XAXIENET_10G_25G ||
 +	    lp->axienet_config->mactype == XAXIENET_1G_10G_25G) {
 +		/* Check for block lock bit got set or not
@@ -4224,7 +4279,8 @@ index 76970a806..8014aa79e 100644
 +				 XAXIFIFO_TXTS_RESET_MASK);
 +#endif
 +	}
-+
+ 
+-	axienet_iow(lp, XAE_FCC_OFFSET, XAE_FCC_FCRX_MASK);
 +#ifdef CONFIG_XILINX_AXI_EMAC_HWTSTAMP
 +	if (lp->axienet_config->mactype == XAXIENET_MRMAC) {
 +		axienet_rxts_iow(lp, XAXIFIFO_TXTS_RDFR,
@@ -4237,12 +4293,7 @@ index 76970a806..8014aa79e 100644
 +				 XAXIFIFO_TXTS_RESET_MASK);
 +	}
 +#endif
- 
--	axienet_status = axienet_ior(lp, XAE_IP_OFFSET);
--	if (axienet_status & XAE_INT_RXRJECT_MASK)
--		axienet_iow(lp, XAE_IS_OFFSET, XAE_INT_RXRJECT_MASK);
--	axienet_iow(lp, XAE_IE_OFFSET, lp->eth_irq > 0 ?
--		    XAE_INT_RECV_ERROR_MASK : 0);
++
 +	if (lp->axienet_config->mactype == XAXIENET_1_2p5G &&
 +	    !lp->eth_hasnobuf) {
 +		axienet_status = axienet_ior(lp, XAE_IP_OFFSET);
@@ -4252,8 +4303,7 @@ index 76970a806..8014aa79e 100644
 +		axienet_iow(lp, XAE_IE_OFFSET, lp->eth_irq > 0 ?
 +			    XAE_INT_RECV_ERROR_MASK : 0);
 +	}
- 
--	axienet_iow(lp, XAE_FCC_OFFSET, XAE_FCC_FCRX_MASK);
++
 +	if (lp->axienet_config->mactype == XAXIENET_10G_25G ||
 +	    lp->axienet_config->mactype == XAXIENET_1G_10G_25G ||
 +	    lp->axienet_config->mactype == XAXIENET_MRMAC) {
@@ -4309,18 +4359,12 @@ index 76970a806..8014aa79e 100644
 - * @force:	Whether to clean descriptors even if not complete
 - * @sizep:	Pointer to a u32 filled with the total sum of all bytes
 - *		in all cleaned-up descriptors. Ignored if NULL.
-- * @budget:	NAPI budget (use 0 when not called from NAPI poll)
 + * axienet_tx_hwtstamp - Read tx timestamp from hw and update it to the skbuff
 + * @lp:		Pointer to axienet local structure
 + * @cur_p:	Pointer to the axi_dma/axi_mcdma current bd
-  *
-- * Would either be called after a successful transmit operation, or after
-- * there was an error when setting up the chain.
-- * Returns the number of packets handled.
++ *
 + * Return:	None.
-  */
--static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
--				 int nr_bds, bool force, u32 *sizep, int budget)
++ */
 +#ifdef CONFIG_AXIENET_HAS_MCDMA
 +void axienet_tx_hwtstamp(struct axienet_local *lp,
 +			 struct aximcdma_bd *cur_p)
@@ -4328,11 +4372,7 @@ index 76970a806..8014aa79e 100644
 +void axienet_tx_hwtstamp(struct axienet_local *lp,
 +			 struct axidma_bd *cur_p)
 +#endif
- {
--	struct axidma_bd *cur_p;
--	unsigned int status;
--	int i, packets = 0;
--	dma_addr_t phys;
++{
 +	u32 sec = 0, nsec = 0, val;
 +	u64 time64;
 +	int err = 0;
@@ -4349,10 +4389,7 @@ index 76970a806..8014aa79e 100644
 +		netdev_err(lp->ndev, "%s: TX Timestamp FIFO is empty", __func__);
 +		goto skb_exit;
 +	}
- 
--	for (i = 0; i < nr_bds; i++) {
--		cur_p = &lp->tx_bd_v[(first_bd + i) % lp->tx_bd_num];
--		status = cur_p->status;
++
 +	/* If FIFO is configured in cut through Mode we will get Rx complete
 +	 * interrupt even one byte is there in the fifo wait for the full packet
 +	 */
@@ -4364,12 +4401,7 @@ index 76970a806..8014aa79e 100644
 +			   __func__);
 +		goto skb_exit;
 +	}
- 
--		/* If force is not specified, clean up only descriptors
--		 * that have been completed by the MAC.
--		 */
--		if (!force && !(status & XAXIDMA_BD_STS_COMPLETE_MASK))
--			break;
++
 +	nsec = axienet_txts_ior(lp, XAXIFIFO_TXTS_RXFD);
 +	sec  = axienet_txts_ior(lp, XAXIFIFO_TXTS_RXFD);
 +	val = axienet_txts_ior(lp, XAXIFIFO_TXTS_RXFD);
@@ -4484,7 +4516,7 @@ index 76970a806..8014aa79e 100644
 +	}
 +}
 +#endif
- 
++
 +/**
 + * axienet_free_tx_chain - Clean up a series of linked TX descriptors.
 + * @q:		Pointer to the axienet_dma_q structure
@@ -4493,40 +4525,43 @@ index 76970a806..8014aa79e 100644
 + * @force:	Whether to clean descriptors even if not complete
 + * @sizep:	Pointer to a u32 filled with the total sum of all bytes
 + *		in all cleaned-up descriptors. Ignored if NULL.
-+ * @budget:	NAPI budget (use 0 when not called from NAPI poll)
-+ *
-+ * Would either be called after a successful transmit operation, or after
-+ * there was an error when setting up the chain.
-+ * Returns the number of packets handled.
-+ */
+  * @budget:	NAPI budget (use 0 when not called from NAPI poll)
+  *
+  * Would either be called after a successful transmit operation, or after
+  * there was an error when setting up the chain.
+  * Returns the number of packets handled.
+  */
+-static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
 +
 +static int axienet_free_tx_chain(struct axienet_dma_q *q, u32 first_bd,
-+				 int nr_bds, bool force, u32 *sizep, int budget)
-+{
+ 				 int nr_bds, bool force, u32 *sizep, int budget)
+ {
 +	struct axienet_local *lp = q->lp;
 +#ifdef CONFIG_AXIENET_HAS_MCDMA
 +	struct aximcdma_bd *cur_p;
 +#else
-+	struct axidma_bd *cur_p;
+ 	struct axidma_bd *cur_p;
 +#endif
-+	unsigned int status;
-+	int i, packets = 0;
-+	dma_addr_t phys;
-+
-+	for (i = 0; i < nr_bds; i++) {
+ 	unsigned int status;
+ 	int i, packets = 0;
+ 	dma_addr_t phys;
+ 
+ 	for (i = 0; i < nr_bds; i++) {
+-		cur_p = &lp->tx_bd_v[(first_bd + i) % lp->tx_bd_num];
 +#ifdef CONFIG_AXIENET_HAS_MCDMA
 +		cur_p = &q->txq_bd_v[(first_bd + i) % lp->tx_bd_num];
 +		status = cur_p->sband_stats;
 +#else
 +		cur_p = &q->tx_bd_v[(first_bd + i) % lp->tx_bd_num];
-+		status = cur_p->status;
+ 		status = cur_p->status;
 +#endif
-+
-+		/* If force is not specified, clean up only descriptors
-+		 * that have been completed by the MAC.
-+		 */
-+		if (!force && !(status & XAXIDMA_BD_STS_COMPLETE_MASK))
-+			break;
+ 
+ 		/* If force is not specified, clean up only descriptors
+ 		 * that have been completed by the MAC.
+ 		 */
+ 		if (!force && !(status & XAXIDMA_BD_STS_COMPLETE_MASK))
+ 			break;
+-
 +#ifdef CONFIG_XILINX_AXI_EMAC_HWTSTAMP
 +		if (cur_p->ptp_tx_skb)
 +			axienet_tx_hwtstamp(lp, cur_p);
@@ -4541,7 +4576,9 @@ index 76970a806..8014aa79e 100644
 -				 (cur_p->cntrl & XAXIDMA_BD_CTRL_LENGTH_MASK),
 -				 DMA_TO_DEVICE);
 +#endif
-+
+ 
+-		if (cur_p->skb && (status & XAXIDMA_BD_STS_COMPLETE_MASK)) {
+-			napi_consume_skb(cur_p->skb, budget);
 +		if (cur_p->tx_desc_mapping == DESC_DMA_MAP_PAGE)
 +			dma_unmap_page(lp->dev, phys,
 +				       cur_p->cntrl &
@@ -4552,15 +4589,13 @@ index 76970a806..8014aa79e 100644
 +					 cur_p->cntrl &
 +					 XAXIDMA_BD_CTRL_LENGTH_MASK,
 +					 DMA_TO_DEVICE);
- 
--		if (cur_p->skb && (status & XAXIDMA_BD_STS_COMPLETE_MASK)) {
--			napi_consume_skb(cur_p->skb, budget);
++
 +		if (cur_p->tx_skb && (status & XAXIDMA_BD_STS_COMPLETE_MASK)) {
 +			napi_consume_skb((struct sk_buff *)cur_p->tx_skb, budget);
  			packets++;
  		}
  
-@@ -772,20 +1413,23 @@ static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
+@@ -822,20 +1413,23 @@ static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
  		cur_p->app1 = 0;
  		cur_p->app2 = 0;
  		cur_p->app4 = 0;
@@ -4589,7 +4624,7 @@ index 76970a806..8014aa79e 100644
  	}
  
  	return packets;
-@@ -793,7 +1437,7 @@ static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
+@@ -843,7 +1437,7 @@ static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
  
  /**
   * axienet_check_tx_bd_space - Checks if a BD/group of BDs are currently busy
@@ -4598,7 +4633,7 @@ index 76970a806..8014aa79e 100644
   * @num_frag:	The number of BDs to check for
   *
   * Return: 0, on success
-@@ -804,17 +1448,29 @@ static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
+@@ -854,17 +1448,29 @@ static int axienet_free_tx_chain(struct axienet_local *lp, u32 first_bd,
   * transmission. If the BD or any of the BDs are not free the function
   * returns a busy status.
   */
@@ -4625,16 +4660,16 @@ index 76970a806..8014aa79e 100644
 -			     lp->tx_bd_num];
 -	if (cur_p->cntrl)
 +	if (CIRC_SPACE(q->tx_bd_tail, q->tx_bd_ci, lp->tx_bd_num) < (num_frag + 1))
-+		return NETDEV_TX_BUSY;
+ 		return NETDEV_TX_BUSY;
 +
 +	cur_p = &q->tx_bd_v[(q->tx_bd_tail + num_frag) % lp->tx_bd_num];
 +	if (cur_p->status & XAXIDMA_BD_STS_ALL_MASK)
- 		return NETDEV_TX_BUSY;
++		return NETDEV_TX_BUSY;
 +#endif
  	return 0;
  }
  
-@@ -955,26 +1611,30 @@ axienet_start_xmit_dmaengine(struct sk_buff *skb, struct net_device *ndev)
+@@ -1005,26 +1611,30 @@ axienet_start_xmit_dmaengine(struct sk_buff *skb, struct net_device *ndev)
   * buffer. It finally invokes "netif_wake_queue" to restart transmission if
   * required.
   */
@@ -4670,7 +4705,7 @@ index 76970a806..8014aa79e 100644
  			netif_wake_queue(ndev);
  	}
  
-@@ -983,55 +1643,312 @@ static int axienet_tx_poll(struct napi_struct *napi, int budget)
+@@ -1033,55 +1643,312 @@ static int axienet_tx_poll(struct napi_struct *napi, int budget)
  		 * cause an immediate interrupt if any TX packets are
  		 * already pending.
  		 */
@@ -5011,7 +5046,7 @@ index 76970a806..8014aa79e 100644
  		if (lp->features & XAE_FEATURE_FULL_TX_CSUM) {
  			/* Tx Full Checksum Offload Enabled */
  			cur_p->app0 |= 2;
-@@ -1042,68 +1959,140 @@ axienet_start_xmit(struct sk_buff *skb, struct net_device *ndev)
+@@ -1092,68 +1959,140 @@ axienet_start_xmit(struct sk_buff *skb, struct net_device *ndev)
  			cur_p->app0 |= 1;
  			cur_p->app1 = (csum_start_off << 16) | csum_index_off;
  		}
@@ -5198,7 +5233,7 @@ index 76970a806..8014aa79e 100644
  }
  
  /**
-@@ -1165,33 +2154,64 @@ static void axienet_dma_rx_cb(void *data, const struct dmaengine_result *result)
+@@ -1215,33 +2154,64 @@ static void axienet_dma_rx_cb(void *data, const struct dmaengine_result *result)
  }
  
  /**
@@ -5260,7 +5295,9 @@ index 76970a806..8014aa79e 100644
 +		new_skb = netdev_alloc_skb(ndev, lp->max_frm_size);
 +		if (!new_skb)
 +			break;
-+
+ 
+-		skb = cur_p->skb;
+-		cur_p->skb = NULL;
 +#ifdef CONFIG_AXIENET_HAS_MCDMA
 +		tail_p = q->rx_bd_p + sizeof(*q->rxq_bd_v) * q->rx_bd_ci;
 +		phys = mcdma_desc_get_phys_addr(lp, cur_p);
@@ -5268,9 +5305,7 @@ index 76970a806..8014aa79e 100644
 +		tail_p = q->rx_bd_p + sizeof(*q->rx_bd_v) * q->rx_bd_ci;
 +		phys = desc_get_phys_addr(lp, cur_p);
 +#endif
- 
--		skb = cur_p->skb;
--		cur_p->skb = NULL;
++
 +		dma_unmap_single(ndev->dev.parent, phys,
 +				 lp->max_frm_size,
 +				 DMA_FROM_DEVICE);
@@ -5279,7 +5314,7 @@ index 76970a806..8014aa79e 100644
  
  		/* skb could be NULL if a previous pass already received the
  		 * packet for this slot in the ring, but failed to refill it
-@@ -1199,171 +2219,207 @@ static int axienet_rx_poll(struct napi_struct *napi, int budget)
+@@ -1249,171 +2219,207 @@ static int axienet_rx_poll(struct napi_struct *napi, int budget)
  		 * receive it again.
  		 */
  		if (likely(skb)) {
@@ -5422,6 +5457,16 @@ index 76970a806..8014aa79e 100644
  	u64_stats_add(&lp->rx_packets, packets);
  	u64_stats_add(&lp->rx_bytes, size);
  	u64_stats_update_end(&lp->rx_stat_sync);
+-
+-	if (tail_p)
+-		axienet_dma_out_addr(lp, XAXIDMA_RX_TDESC_OFFSET, tail_p);
+-
+-	if (packets < budget && napi_complete_done(napi, packets)) {
+-		/* Re-enable RX completion interrupts. This should
+-		 * cause an immediate interrupt if any RX packets are
+-		 * already pending.
+-		 */
+-		axienet_dma_out32(lp, XAXIDMA_RX_CR_OFFSET, lp->rx_dma_cr);
 +	ndev->stats.rx_packets += packets;
 +	ndev->stats.rx_bytes += size;
 +	q->rxq_packets += packets;
@@ -5434,22 +5479,11 @@ index 76970a806..8014aa79e 100644
 +#else
 +		axienet_dma_bdout(q, XAXIDMA_RX_TDESC_OFFSET, tail_p);
 +#endif
-+	}
- 
--	if (tail_p)
--		axienet_dma_out_addr(lp, XAXIDMA_RX_TDESC_OFFSET, tail_p);
--
--	if (packets < budget && napi_complete_done(napi, packets)) {
--		/* Re-enable RX completion interrupts. This should
--		 * cause an immediate interrupt if any RX packets are
--		 * already pending.
--		 */
--		axienet_dma_out32(lp, XAXIDMA_RX_CR_OFFSET, lp->rx_dma_cr);
--	}
+ 	}
 -	return packets;
--}
++
 +	return numbdfree;
-+}
+ }
  
  /**
 - * axienet_tx_irq - Tx Done Isr.
@@ -5600,7 +5634,7 @@ index 76970a806..8014aa79e 100644
  }
  
  /**
-@@ -1395,7 +2451,55 @@ static irqreturn_t axienet_eth_irq(int irq, void *_ndev)
+@@ -1445,7 +2451,55 @@ static irqreturn_t axienet_eth_irq(int irq, void *_ndev)
  	return IRQ_HANDLED;
  }
  
@@ -5657,7 +5691,7 @@ index 76970a806..8014aa79e 100644
  
  /**
   * axienet_rx_submit_desc - Submit the rx descriptors to dmaengine.
-@@ -1478,7 +2582,7 @@ static int axienet_init_dmaengine(struct net_device *ndev)
+@@ -1528,7 +2582,7 @@ static int axienet_init_dmaengine(struct net_device *ndev)
  		ret = PTR_ERR(lp->rx_chan);
  		dev_err(lp->dev, "No Ethernet DMA (RX) channel found\n");
  		goto err_dma_release_tx;
@@ -5666,7 +5700,7 @@ index 76970a806..8014aa79e 100644
  
  	lp->tx_ring_tail = 0;
  	lp->tx_ring_head = 0;
-@@ -1549,28 +2653,68 @@ static int axienet_init_dmaengine(struct net_device *ndev)
+@@ -1599,28 +2653,68 @@ static int axienet_init_dmaengine(struct net_device *ndev)
   */
  static int axienet_init_legacy_dma(struct net_device *ndev)
  {
@@ -5689,7 +5723,9 @@ index 76970a806..8014aa79e 100644
 +			     axienet_dma_err_handler,
 +			     (unsigned long)lp->dq[i]);
 +#endif
-+
+ 
+-	napi_enable(&lp->napi_rx);
+-	napi_enable(&lp->napi_tx);
 +		/* Enable NAPI scheduling before enabling Axi DMA Rx IRQ, or you
 +		 * might run into a race condition; the RX ISR disables IRQ processing
 +		 * before scheduling the NAPI function to complete the processing.
@@ -5715,9 +5751,7 @@ index 76970a806..8014aa79e 100644
 +			goto err_tx_irq;
 +#endif
 +		}
- 
--	napi_enable(&lp->napi_rx);
--	napi_enable(&lp->napi_tx);
++
 +	for_each_rx_dma_queue(lp, i) {
 +		q = lp->dq[i];
 +#ifdef CONFIG_AXIENET_HAS_MCDMA
@@ -5751,7 +5785,7 @@ index 76970a806..8014aa79e 100644
  		ret = request_irq(lp->eth_irq, axienet_eth_irq, IRQF_SHARED,
  				  ndev->name, ndev);
  		if (ret)
-@@ -1580,17 +2724,52 @@ static int axienet_init_legacy_dma(struct net_device *ndev)
+@@ -1630,17 +2724,52 @@ static int axienet_init_legacy_dma(struct net_device *ndev)
  	return 0;
  
  err_eth_irq:
@@ -5809,7 +5843,7 @@ index 76970a806..8014aa79e 100644
  /**
   * axienet_open - Driver open routine.
   * @ndev:	Pointer to net_device structure
-@@ -1606,7 +2785,8 @@ static int axienet_init_legacy_dma(struct net_device *ndev)
+@@ -1656,7 +2785,8 @@ static int axienet_init_legacy_dma(struct net_device *ndev)
   */
  static int axienet_open(struct net_device *ndev)
  {
@@ -5819,7 +5853,7 @@ index 76970a806..8014aa79e 100644
  	struct axienet_local *lp = netdev_priv(ndev);
  
  	/* When we do an Axi Ethernet reset, it resets the complete core
-@@ -1617,16 +2797,144 @@ static int axienet_open(struct net_device *ndev)
+@@ -1667,16 +2797,144 @@ static int axienet_open(struct net_device *ndev)
  	ret = axienet_device_reset(ndev);
  	axienet_unlock_mii(lp);
  
@@ -5970,7 +6004,7 @@ index 76970a806..8014aa79e 100644
  
  	if (lp->use_dmaengine) {
  		/* Enable interrupts for Axi Ethernet core (if defined) */
-@@ -1646,6 +2954,10 @@ static int axienet_open(struct net_device *ndev)
+@@ -1696,6 +2954,10 @@ static int axienet_open(struct net_device *ndev)
  			goto err_phy;
  	}
  
@@ -5981,7 +6015,7 @@ index 76970a806..8014aa79e 100644
  	return 0;
  
  err_free_eth_irq:
-@@ -1653,8 +2965,10 @@ static int axienet_open(struct net_device *ndev)
+@@ -1703,8 +2965,10 @@ static int axienet_open(struct net_device *ndev)
  		free_irq(lp->eth_irq, ndev);
  err_phy:
  	cancel_delayed_work_sync(&lp->stats_work);
@@ -5994,7 +6028,7 @@ index 76970a806..8014aa79e 100644
  	return ret;
  }
  
-@@ -1673,27 +2987,31 @@ static int axienet_stop(struct net_device *ndev)
+@@ -1723,27 +2987,31 @@ static int axienet_stop(struct net_device *ndev)
  	struct axienet_local *lp = netdev_priv(ndev);
  	int i;
  
@@ -6040,7 +6074,7 @@ index 76970a806..8014aa79e 100644
  		axienet_dma_bd_release(ndev);
  	} else {
  		struct skbuf_dma_descriptor *skbuf_dma;
-@@ -1733,11 +3051,24 @@ static int axienet_stop(struct net_device *ndev)
+@@ -1783,11 +3051,24 @@ static int axienet_stop(struct net_device *ndev)
  		}
  		kfree(lp->rx_skb_ring);
  	}
@@ -6068,7 +6102,7 @@ index 76970a806..8014aa79e 100644
  	return 0;
  }
  
-@@ -1768,6 +3099,18 @@ static int axienet_change_mtu(struct net_device *ndev, int new_mtu)
+@@ -1818,6 +3099,18 @@ static int axienet_change_mtu(struct net_device *ndev, int new_mtu)
  	return 0;
  }
  
@@ -6087,7 +6121,7 @@ index 76970a806..8014aa79e 100644
  #ifdef CONFIG_NET_POLL_CONTROLLER
  /**
   * axienet_poll_controller - Axi Ethernet poll mechanism.
-@@ -1779,16 +3122,158 @@ static int axienet_change_mtu(struct net_device *ndev, int new_mtu)
+@@ -1829,16 +3122,158 @@ static int axienet_change_mtu(struct net_device *ndev, int new_mtu)
  static void axienet_poll_controller(struct net_device *ndev)
  {
  	struct axienet_local *lp = netdev_priv(ndev);
@@ -6192,13 +6226,7 @@ index 76970a806..8014aa79e 100644
 +	if (lp->axienet_config->mactype != XAXIENET_10G_25G &&
 +	    lp->axienet_config->mactype != XAXIENET_MRMAC)
 +		axienet_iow(lp, XAE_RCW1_OFFSET, regval);
- 
--	disable_irq(lp->tx_irq);
--	disable_irq(lp->rx_irq);
--	axienet_rx_irq(lp->tx_irq, ndev);
--	axienet_tx_irq(lp->rx_irq, ndev);
--	enable_irq(lp->tx_irq);
--	enable_irq(lp->rx_irq);
++
 +	return 0;
 +}
 +
@@ -6223,7 +6251,13 @@ index 76970a806..8014aa79e 100644
 +	err = axienet_set_timestamp_mode(lp, &config);
 +	if (err)
 +		return err;
-+
+ 
+-	disable_irq(lp->tx_irq);
+-	disable_irq(lp->rx_irq);
+-	axienet_rx_irq(lp->tx_irq, ndev);
+-	axienet_tx_irq(lp->rx_irq, ndev);
+-	enable_irq(lp->tx_irq);
+-	enable_irq(lp->rx_irq);
 +	/* save these settings for future reference */
 +	memcpy(&lp->tstamp_config, &config, sizeof(lp->tstamp_config));
 +
@@ -6252,7 +6286,7 @@ index 76970a806..8014aa79e 100644
  static int axienet_ioctl(struct net_device *dev, struct ifreq *rq, int cmd)
  {
  	struct axienet_local *lp = netdev_priv(dev);
-@@ -1796,7 +3281,22 @@ static int axienet_ioctl(struct net_device *dev, struct ifreq *rq, int cmd)
+@@ -1846,7 +3281,22 @@ static int axienet_ioctl(struct net_device *dev, struct ifreq *rq, int cmd)
  	if (!netif_running(dev))
  		return -EINVAL;
  
@@ -6276,7 +6310,7 @@ index 76970a806..8014aa79e 100644
  }
  
  static void
-@@ -1807,6 +3307,14 @@ axienet_get_stats64(struct net_device *dev, struct rtnl_link_stats64 *stats)
+@@ -1857,6 +3307,14 @@ axienet_get_stats64(struct net_device *dev, struct rtnl_link_stats64 *stats)
  
  	netdev_stats_to_stats64(stats, &dev->stats);
  
@@ -6291,7 +6325,7 @@ index 76970a806..8014aa79e 100644
  	do {
  		start = u64_stats_fetch_begin(&lp->rx_stat_sync);
  		stats->rx_packets = u64_stats_read(&lp->rx_packets);
-@@ -1859,9 +3367,11 @@ static const struct net_device_ops axienet_netdev_ops = {
+@@ -1909,9 +3367,11 @@ static const struct net_device_ops axienet_netdev_ops = {
  	.ndo_validate_addr = eth_validate_addr,
  	.ndo_eth_ioctl = axienet_ioctl,
  	.ndo_set_rx_mode = axienet_set_multicast_list,
@@ -6303,7 +6337,7 @@ index 76970a806..8014aa79e 100644
  };
  
  static const struct net_device_ops axienet_netdev_dmaengine_ops = {
-@@ -1956,14 +3466,15 @@ static void axienet_ethtools_get_regs(struct net_device *ndev,
+@@ -2006,14 +3466,15 @@ static void axienet_ethtools_get_regs(struct net_device *ndev,
  	data[30] = axienet_ior(lp, XAE_AF0_OFFSET);
  	data[31] = axienet_ior(lp, XAE_AF1_OFFSET);
  	if (!lp->use_dmaengine) {
@@ -6327,7 +6361,7 @@ index 76970a806..8014aa79e 100644
  	}
  }
  
-@@ -2023,14 +3534,15 @@ axienet_ethtools_get_pauseparam(struct net_device *ndev,
+@@ -2073,14 +3534,15 @@ axienet_ethtools_get_pauseparam(struct net_device *ndev,
  {
  	struct axienet_local *lp = netdev_priv(ndev);
  
@@ -6345,7 +6379,7 @@ index 76970a806..8014aa79e 100644
   *
   * This implements ethtool command for enabling flow control on Rx and Tx
   * paths. Issue "ethtool -A ethX tx on|off" under linux prompt to execute this
-@@ -2044,6 +3556,9 @@ axienet_ethtools_set_pauseparam(struct net_device *ndev,
+@@ -2094,6 +3556,9 @@ axienet_ethtools_set_pauseparam(struct net_device *ndev,
  {
  	struct axienet_local *lp = netdev_priv(ndev);
  
@@ -6355,7 +6389,7 @@ index 76970a806..8014aa79e 100644
  	return phylink_ethtool_set_pauseparam(lp->phylink, epauseparm);
  }
  
-@@ -2066,12 +3581,28 @@ axienet_ethtools_get_coalesce(struct net_device *ndev,
+@@ -2116,12 +3581,28 @@ axienet_ethtools_get_coalesce(struct net_device *ndev,
  			      struct kernel_ethtool_coalesce *kernel_coal,
  			      struct netlink_ext_ack *extack)
  {
@@ -6363,14 +6397,14 @@ index 76970a806..8014aa79e 100644
  	struct axienet_local *lp = netdev_priv(ndev);
 +	struct axienet_dma_q *q;
 +	int i;
++
++	for_each_rx_dma_queue(lp, i) {
++		q = lp->dq[i];
  
 -	ecoalesce->rx_max_coalesced_frames = lp->coalesce_count_rx;
 -	ecoalesce->rx_coalesce_usecs = lp->coalesce_usec_rx;
 -	ecoalesce->tx_max_coalesced_frames = lp->coalesce_count_tx;
 -	ecoalesce->tx_coalesce_usecs = lp->coalesce_usec_tx;
-+	for_each_rx_dma_queue(lp, i) {
-+		q = lp->dq[i];
-+
 +		regval = axienet_dma_in32(q, XAXIDMA_RX_CR_OFFSET);
 +		ecoalesce->rx_max_coalesced_frames +=
 +						(regval & XAXIDMA_COALESCE_MASK)
@@ -6388,7 +6422,7 @@ index 76970a806..8014aa79e 100644
  	return 0;
  }
  
-@@ -2126,6 +3657,9 @@ axienet_ethtools_get_link_ksettings(struct net_device *ndev,
+@@ -2176,6 +3657,9 @@ axienet_ethtools_get_link_ksettings(struct net_device *ndev,
  {
  	struct axienet_local *lp = netdev_priv(ndev);
  
@@ -6398,7 +6432,7 @@ index 76970a806..8014aa79e 100644
  	return phylink_ethtool_ksettings_get(lp->phylink, cmd);
  }
  
-@@ -2135,6 +3669,9 @@ axienet_ethtools_set_link_ksettings(struct net_device *ndev,
+@@ -2185,6 +3669,9 @@ axienet_ethtools_set_link_ksettings(struct net_device *ndev,
  {
  	struct axienet_local *lp = netdev_priv(ndev);
  
@@ -6408,7 +6442,7 @@ index 76970a806..8014aa79e 100644
  	return phylink_ethtool_ksettings_set(lp->phylink, cmd);
  }
  
-@@ -2150,7 +3687,21 @@ static void axienet_ethtools_get_ethtool_stats(struct net_device *dev,
+@@ -2200,7 +3687,21 @@ static void axienet_ethtools_get_ethtool_stats(struct net_device *dev,
  					       u64 *data)
  {
  	struct axienet_local *lp = netdev_priv(dev);
@@ -6431,7 +6465,7 @@ index 76970a806..8014aa79e 100644
  
  	do {
  		start = read_seqcount_begin(&lp->hw_stats_seqcount);
-@@ -2180,10 +3731,24 @@ static const char axienet_ethtool_stats_strings[][ETH_GSTRING_LEN] = {
+@@ -2230,10 +3731,24 @@ static const char axienet_ethtool_stats_strings[][ETH_GSTRING_LEN] = {
  
  static void axienet_ethtools_get_strings(struct net_device *dev, u32 stringset, u8 *data)
  {
@@ -6458,7 +6492,7 @@ index 76970a806..8014aa79e 100644
  		break;
  	}
  }
-@@ -2196,6 +3761,11 @@ static int axienet_ethtools_get_sset_count(struct net_device *dev, int sset)
+@@ -2246,6 +3761,11 @@ static int axienet_ethtools_get_sset_count(struct net_device *dev, int sset)
  	case ETH_SS_STATS:
  		if (lp->features & XAE_FEATURE_STATS)
  			return ARRAY_SIZE(axienet_ethtool_stats_strings);
@@ -6470,7 +6504,7 @@ index 76970a806..8014aa79e 100644
  		fallthrough;
  	default:
  		return -EOPNOTSUPP;
-@@ -2352,21 +3922,132 @@ axienet_ethtool_get_rmon_stats(struct net_device *dev,
+@@ -2402,49 +3922,390 @@ axienet_ethtool_get_rmon_stats(struct net_device *dev,
  	*ranges = axienet_rmon_ranges;
  }
  
@@ -6489,6 +6523,17 @@ index 76970a806..8014aa79e 100644
 -	.set_coalesce   = axienet_ethtools_set_coalesce,
 -	.get_link_ksettings = axienet_ethtools_get_link_ksettings,
 -	.set_link_ksettings = axienet_ethtools_set_link_ksettings,
+-	.nway_reset	= axienet_ethtools_nway_reset,
+-	.get_ethtool_stats = axienet_ethtools_get_ethtool_stats,
+-	.get_strings    = axienet_ethtools_get_strings,
+-	.get_sset_count = axienet_ethtools_get_sset_count,
+-	.get_pause_stats = axienet_ethtools_get_pause_stats,
+-	.get_eth_mac_stats = axienet_ethtool_get_eth_mac_stats,
+-	.get_eth_ctrl_stats = axienet_ethtool_get_eth_ctrl_stats,
+-	.get_rmon_stats = axienet_ethtool_get_rmon_stats,
+-};
+-
+-static struct axienet_local *pcs_to_axienet_local(struct phylink_pcs *pcs)
 +#ifdef CONFIG_XILINX_AXI_EMAC_HWTSTAMP
 +/**
 + * axienet_ethtools_get_ts_info - Get h/w timestamping capabilities.
@@ -6615,19 +6660,20 @@ index 76970a806..8014aa79e 100644
 +#endif
 +	.get_link_ksettings = axienet_ethtools_get_link_ksettings,
 +	.set_link_ksettings = axienet_ethtools_set_link_ksettings,
- 	.nway_reset	= axienet_ethtools_nway_reset,
- 	.get_ethtool_stats = axienet_ethtools_get_ethtool_stats,
- 	.get_strings    = axienet_ethtools_get_strings,
-@@ -2375,26 +4056,256 @@ static const struct ethtool_ops axienet_ethtool_ops = {
- 	.get_eth_mac_stats = axienet_ethtool_get_eth_mac_stats,
- 	.get_eth_ctrl_stats = axienet_ethtool_get_eth_ctrl_stats,
- 	.get_rmon_stats = axienet_ethtool_get_rmon_stats,
++	.nway_reset	= axienet_ethtools_nway_reset,
++	.get_ethtool_stats = axienet_ethtools_get_ethtool_stats,
++	.get_strings    = axienet_ethtools_get_strings,
++	.get_sset_count = axienet_ethtools_get_sset_count,
++	.get_pause_stats = axienet_ethtools_get_pause_stats,
++	.get_eth_mac_stats = axienet_ethtool_get_eth_mac_stats,
++	.get_eth_ctrl_stats = axienet_ethtool_get_eth_ctrl_stats,
++	.get_rmon_stats = axienet_ethtool_get_rmon_stats,
 +#ifdef CONFIG_XILINX_AXI_EOE
 +	.get_rxnfc = axienet_eoe_get_rxnfc,
 +	.set_rxnfc = axienet_eoe_set_rxnfc,
 +#endif
- };
- 
++};
++
 +#ifdef CONFIG_AXIENET_HAS_MCDMA
 +static int __maybe_unused axienet_mcdma_probe(struct platform_device *pdev,
 +					      struct axienet_local *lp,
@@ -6767,7 +6813,7 @@ index 76970a806..8014aa79e 100644
 +	return 0;
 +}
 +
- static struct axienet_local *pcs_to_axienet_local(struct phylink_pcs *pcs)
++static struct axienet_local *pcs_to_axienet_local(struct phylink_pcs *pcs)
  {
  	return container_of(pcs, struct axienet_local, pcs);
  }
@@ -6864,8 +6910,7 @@ index 76970a806..8014aa79e 100644
  {
 -	struct mdio_device *pcs_phy = pcs_to_axienet_local(pcs)->pcs_phy;
 +	struct axienet_local *lp = pcs_to_axienet_local(pcs);
- 
--	phylink_mii_c22_pcs_an_restart(pcs_phy);
++
 +	if (lp->axienet_config->mactype == XAXIENET_10G_25G ||
 +	    lp->axienet_config->mactype == XAXIENET_1G_10G_25G) {
 +		axienet_iow(lp, XXV_AN_CTL1_OFFSET,
@@ -6873,13 +6918,14 @@ index 76970a806..8014aa79e 100644
 +			     XXV_AN_RESTART_MASK));
 +	} else {
 +		struct mdio_device *pcs_phy = pcs_to_axienet_local(pcs)->pcs_phy;
-+
+ 
+-	phylink_mii_c22_pcs_an_restart(pcs_phy);
 +		phylink_mii_c22_pcs_an_restart(pcs_phy);
 +	}
  }
  
  static int axienet_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
-@@ -2402,9 +4313,9 @@ static int axienet_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
+@@ -2452,9 +4313,9 @@ static int axienet_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
  			      const unsigned long *advertising,
  			      bool permit_pause_to_mac)
  {
@@ -6892,7 +6938,7 @@ index 76970a806..8014aa79e 100644
  	int ret;
  
  	if (lp->switch_x_sgmii) {
-@@ -2418,6 +4329,68 @@ static int axienet_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
+@@ -2468,6 +4329,68 @@ static int axienet_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
  			return ret;
  		}
  	}
@@ -6961,7 +7007,7 @@ index 76970a806..8014aa79e 100644
  
  	ret = phylink_mii_c22_pcs_config(pcs_phy, interface, advertising,
  					 neg_mode);
-@@ -2427,10 +4400,27 @@ static int axienet_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
+@@ -2477,10 +4400,27 @@ static int axienet_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
  	return ret;
  }
  
@@ -6989,7 +7035,7 @@ index 76970a806..8014aa79e 100644
  };
  
  static struct phylink_pcs *axienet_mac_select_pcs(struct phylink_config *config,
-@@ -2439,11 +4429,7 @@ static struct phylink_pcs *axienet_mac_select_pcs(struct phylink_config *config,
+@@ -2489,11 +4429,7 @@ static struct phylink_pcs *axienet_mac_select_pcs(struct phylink_config *config,
  	struct net_device *ndev = to_net_dev(config->dev);
  	struct axienet_local *lp = netdev_priv(ndev);
  
@@ -7002,7 +7048,7 @@ index 76970a806..8014aa79e 100644
  }
  
  static void axienet_mac_config(struct phylink_config *config, unsigned int mode,
-@@ -2469,10 +4455,20 @@ static void axienet_mac_link_up(struct phylink_config *config,
+@@ -2519,10 +4455,20 @@ static void axienet_mac_link_up(struct phylink_config *config,
  	struct axienet_local *lp = netdev_priv(ndev);
  	u32 emmc_reg, fcc_reg;
  
@@ -7023,7 +7069,7 @@ index 76970a806..8014aa79e 100644
  	case SPEED_1000:
  		emmc_reg |= XAE_EMMC_LINKSPD_1000;
  		break;
-@@ -2509,95 +4505,368 @@ static const struct phylink_mac_ops axienet_phylink_ops = {
+@@ -2559,73 +4505,368 @@ static const struct phylink_mac_ops axienet_phylink_ops = {
  	.mac_link_up = axienet_mac_link_up,
  };
  
@@ -7051,9 +7097,7 @@ index 76970a806..8014aa79e 100644
 -	if (READ_ONCE(lp->stopping))
 -		return;
 +	*tmpclk = NULL;
- 
--	napi_disable(&lp->napi_tx);
--	napi_disable(&lp->napi_rx);
++
 +	/* The "ethernet_clk" is deprecated and will be removed sometime in
 +	 * the future. For proper clock usage check axiethernet binding
 +	 * documentation.
@@ -7065,8 +7109,8 @@ index 76970a806..8014aa79e 100644
 +			return err;
 +		}
  
--	axienet_setoptions(ndev, lp->options &
--			   ~(XAE_OPTION_TXEN | XAE_OPTION_RXEN));
+-	napi_disable(&lp->napi_tx);
+-	napi_disable(&lp->napi_rx);
 +		*axi_aclk = devm_clk_get(&pdev->dev, "s_axi_lite_clk");
 +		if (IS_ERR(*axi_aclk)) {
 +			if (PTR_ERR(*axi_aclk) != -ENOENT) {
@@ -7076,15 +7120,13 @@ index 76970a806..8014aa79e 100644
 +			*axi_aclk = NULL;
 +		}
  
--	axienet_dma_stop(lp);
+-	axienet_setoptions(ndev, lp->options &
+-			   ~(XAE_OPTION_TXEN | XAE_OPTION_RXEN));
 +	} else {
 +		dev_warn(&pdev->dev, "ethernet_clk is deprecated and will be removed sometime in the future\n");
 +	}
  
--	for (i = 0; i < lp->tx_bd_num; i++) {
--		cur_p = &lp->tx_bd_v[i];
--		if (cur_p->cntrl) {
--			dma_addr_t addr = desc_get_phys_addr(lp, cur_p);
+-	axienet_dma_stop(lp);
 +	*axis_clk = devm_clk_get(&pdev->dev, "axis_clk");
 +	if (IS_ERR(*axis_clk)) {
 +		if (PTR_ERR(*axis_clk) != -ENOENT) {
@@ -7094,30 +7136,15 @@ index 76970a806..8014aa79e 100644
 +		*axis_clk = NULL;
 +	}
  
--			dma_unmap_single(lp->dev, addr,
--					 (cur_p->cntrl &
--					  XAXIDMA_BD_CTRL_LENGTH_MASK),
--					 DMA_TO_DEVICE);
+-	axienet_free_tx_bufs(lp);
 +	*ref_clk = devm_clk_get(&pdev->dev, "ref_clk");
 +	if (IS_ERR(*ref_clk)) {
 +		if (PTR_ERR(*ref_clk) != -ENOENT) {
 +			err = PTR_ERR(*ref_clk);
 +			return err;
- 		}
--		if (cur_p->skb)
--			dev_kfree_skb_irq(cur_p->skb);
--		cur_p->phys = 0;
--		cur_p->phys_msb = 0;
--		cur_p->cntrl = 0;
--		cur_p->status = 0;
--		cur_p->app0 = 0;
--		cur_p->app1 = 0;
--		cur_p->app2 = 0;
--		cur_p->app3 = 0;
--		cur_p->app4 = 0;
--		cur_p->skb = NULL;
++		}
 +		*ref_clk = NULL;
- 	}
++	}
  
 -	for (i = 0; i < lp->rx_bd_num; i++) {
 -		cur_p = &lp->rx_bd_v[i];
@@ -7137,17 +7164,17 @@ index 76970a806..8014aa79e 100644
 +	if (err) {
 +		dev_err(&pdev->dev, "failed to enable axis_clk (%d)\n", err);
 +		goto err_disable_axi_aclk;
++	}
++
++	err = clk_prepare_enable(*ref_clk);
++	if (err) {
++		dev_err(&pdev->dev, "failed to enable ref_clk (%d)\n", err);
++		goto err_disable_axis_clk;
  	}
  
 -	lp->tx_bd_ci = 0;
 -	lp->tx_bd_tail = 0;
 -	lp->rx_bd_ci = 0;
-+	err = clk_prepare_enable(*ref_clk);
-+	if (err) {
-+		dev_err(&pdev->dev, "failed to enable ref_clk (%d)\n", err);
-+		goto err_disable_axis_clk;
-+	}
-+
 +	return 0;
  
 -	axienet_dma_start(lp);
@@ -7464,7 +7491,7 @@ index 76970a806..8014aa79e 100644
  }
  
  /**
-@@ -2614,16 +4883,32 @@ static void axienet_dma_err_handler(struct work_struct *work)
+@@ -2642,16 +4883,32 @@ static void axienet_dma_err_handler(struct work_struct *work)
   */
  static int axienet_probe(struct platform_device *pdev)
  {
@@ -7500,7 +7527,7 @@ index 76970a806..8014aa79e 100644
  	if (!ndev)
  		return -ENOMEM;
  
-@@ -2641,6 +4926,8 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2669,6 +4926,8 @@ static int axienet_probe(struct platform_device *pdev)
  	lp->ndev = ndev;
  	lp->dev = &pdev->dev;
  	lp->options = XAE_OPTION_DEFAULTS;
@@ -7509,7 +7536,7 @@ index 76970a806..8014aa79e 100644
  	lp->rx_bd_num = RX_BD_NUM_DEFAULT;
  	lp->tx_bd_num = TX_BD_NUM_DEFAULT;
  
-@@ -2651,6 +4938,7 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2679,6 +4938,7 @@ static int axienet_probe(struct platform_device *pdev)
  	mutex_init(&lp->stats_lock);
  	seqcount_mutex_init(&lp->hw_stats_seqcount, &lp->stats_lock);
  	INIT_DEFERRABLE_WORK(&lp->stats_work, axienet_refresh_stats);
@@ -7517,7 +7544,7 @@ index 76970a806..8014aa79e 100644
  
  	lp->axi_clk = devm_clk_get_optional(&pdev->dev, "s_axi_lite_clk");
  	if (!lp->axi_clk) {
-@@ -2689,11 +4977,24 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2717,11 +4977,24 @@ static int axienet_probe(struct platform_device *pdev)
  	}
  	lp->regs_start = ethres->start;
  
@@ -7545,7 +7572,7 @@ index 76970a806..8014aa79e 100644
  
  	ret = of_property_read_u32(pdev->dev.of_node, "xlnx,txcsum", &value);
  	if (!ret) {
-@@ -2735,83 +5036,284 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2763,83 +5036,284 @@ static int axienet_probe(struct platform_device *pdev)
  						   "xlnx,switch-x-sgmii");
  
  	/* Start with the proprietary, and broken phy_type */
@@ -7802,11 +7829,9 @@ index 76970a806..8014aa79e 100644
 +			dev_err(&pdev->dev,
 +				"Failed to request GT Tx dpath GPIO\n");
 +			ret = PTR_ERR(lp->gds_gt_tx_dpath);
- 			goto cleanup_clk;
- 		}
- 
--		/* Reset core now that clocks are enabled, prior to accessing MDIO */
--		ret = __axienet_device_reset(lp);
++			goto cleanup_clk;
++		}
++
 +		lp->gds_gt_rsts = devm_gpiod_get_array(&pdev->dev,
 +						       "gt_rsts",
 +						       GPIOD_OUT_LOW);
@@ -7824,9 +7849,11 @@ index 76970a806..8014aa79e 100644
 +			dev_err(&pdev->dev,
 +				"Failed to request GT Tx Reset Done GPIO\n");
 +			ret = PTR_ERR(lp->gds_gt_tx_reset_done);
-+			goto cleanup_clk;
-+		}
-+
+ 			goto cleanup_clk;
+ 		}
+ 
+-		/* Reset core now that clocks are enabled, prior to accessing MDIO */
+-		ret = __axienet_device_reset(lp);
 +		lp->gds_gt_rx_reset_done =  devm_gpiod_get_array(&pdev->dev,
 +								 "gt_rx_rst_done",
 +								 GPIOD_IN);
@@ -7889,7 +7916,7 @@ index 76970a806..8014aa79e 100644
  
  		/* Autodetect the need for 64-bit DMA pointers.
  		 * When the IP is configured for a bus width bigger than 32 bits,
-@@ -2821,34 +5323,99 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2849,34 +5323,99 @@ static int axienet_probe(struct platform_device *pdev)
  		 * only, those registers are RES0.
  		 * Those MSB registers were introduced in IP v7.1, which we check first.
  		 */
@@ -8010,7 +8037,7 @@ index 76970a806..8014aa79e 100644
  	} else {
  		struct xilinx_vdma_config cfg;
  		struct dma_chan *tx_chan;
-@@ -2882,6 +5449,8 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2910,6 +5449,8 @@ static int axienet_probe(struct platform_device *pdev)
  		ndev->netdev_ops = &axienet_netdev_dmaengine_ops;
  	else
  		ndev->netdev_ops = &axienet_netdev_ops;
@@ -8019,7 +8046,7 @@ index 76970a806..8014aa79e 100644
  	/* Check for Ethernet core IRQ (optional) */
  	if (lp->eth_irq <= 0)
  		dev_info(&pdev->dev, "Ethernet core IRQ not defined\n");
-@@ -2895,32 +5464,53 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2923,32 +5464,53 @@ static int axienet_probe(struct platform_device *pdev)
  			 ret);
  		axienet_set_mac_address(ndev, NULL);
  	}
@@ -8089,7 +8116,7 @@ index 76970a806..8014aa79e 100644
  		lp->pcs_phy = of_mdio_find_device(np);
  		if (!lp->pcs_phy) {
  			ret = -EPROBE_DEFER;
-@@ -2928,28 +5518,109 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2956,28 +5518,109 @@ static int axienet_probe(struct platform_device *pdev)
  			goto cleanup_mdio;
  		}
  		of_node_put(np);
@@ -8214,7 +8241,7 @@ index 76970a806..8014aa79e 100644
  	if (IS_ERR(lp->phylink)) {
  		ret = PTR_ERR(lp->phylink);
  		dev_err(&pdev->dev, "phylink_create error (%i)\n", ret);
-@@ -2962,8 +5633,25 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -2990,8 +5633,25 @@ static int axienet_probe(struct platform_device *pdev)
  		goto cleanup_phylink;
  	}
  
@@ -8240,7 +8267,7 @@ index 76970a806..8014aa79e 100644
  cleanup_phylink:
  	phylink_destroy(lp->phylink);
  
-@@ -2972,6 +5660,9 @@ static int axienet_probe(struct platform_device *pdev)
+@@ -3000,6 +5660,9 @@ static int axienet_probe(struct platform_device *pdev)
  		put_device(&lp->pcs_phy->dev);
  	if (lp->mii_bus)
  		axienet_mdio_teardown(lp);
@@ -8250,7 +8277,7 @@ index 76970a806..8014aa79e 100644
  cleanup_clk:
  	clk_bulk_disable_unprepare(XAE_NUM_MISC_CLOCKS, lp->misc_clks);
  	clk_disable_unprepare(lp->axi_clk);
-@@ -2986,8 +5677,18 @@ static void axienet_remove(struct platform_device *pdev)
+@@ -3014,8 +5677,18 @@ static void axienet_remove(struct platform_device *pdev)
  {
  	struct net_device *ndev = platform_get_drvdata(pdev);
  	struct axienet_local *lp = netdev_priv(ndev);
@@ -8269,7 +8296,7 @@ index 76970a806..8014aa79e 100644
  
  	if (lp->phylink)
  		phylink_destroy(lp->phylink);
-@@ -2995,10 +5696,14 @@ static void axienet_remove(struct platform_device *pdev)
+@@ -3023,10 +5696,14 @@ static void axienet_remove(struct platform_device *pdev)
  	if (lp->pcs_phy)
  		put_device(&lp->pcs_phy->dev);
  

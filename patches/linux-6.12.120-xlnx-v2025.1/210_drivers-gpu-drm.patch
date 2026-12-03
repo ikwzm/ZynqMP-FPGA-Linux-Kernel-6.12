@@ -1922,10 +1922,10 @@ index 02255296c..1809c9db4 100644
  		*val = state->content_protection;
  	} else if (property == config->hdcp_content_type_property) {
 diff --git a/drivers/gpu/drm/drm_connector.c b/drivers/gpu/drm/drm_connector.c
-index 6c1a49fe9..a6b4ab700 100644
+index 8814c9b69..ca628d1d8 100644
 --- a/drivers/gpu/drm/drm_connector.c
 +++ b/drivers/gpu/drm/drm_connector.c
-@@ -1531,6 +1531,14 @@ EXPORT_SYMBOL(drm_hdmi_connector_get_output_format_name);
+@@ -1534,6 +1534,14 @@ EXPORT_SYMBOL(drm_hdmi_connector_get_output_format_name);
   *	hdmi_drm_infoframe_pack() to pack the infoframe as per spec, in case of
   *	HDMI encoder.
   *
@@ -1940,7 +1940,7 @@ index 6c1a49fe9..a6b4ab700 100644
   * max bpc:
   *	This range property is used by userspace to limit the bit depth. When
   *	used the driver would limit the bpc in accordance with the valid range
-@@ -1695,6 +1703,12 @@ int drm_connector_create_standard_properties(struct drm_device *dev)
+@@ -1698,6 +1706,12 @@ int drm_connector_create_standard_properties(struct drm_device *dev)
  		return -ENOMEM;
  	dev->mode_config.hdr_output_metadata_property = prop;
  

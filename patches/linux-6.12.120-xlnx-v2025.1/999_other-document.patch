@@ -1,5 +1,5 @@
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 1cf22c953..9d76242ba 100644
+index 644b8d3f9..56f416160 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
 @@ -1099,6 +1099,26 @@ F:	drivers/gpu/drm/amd/include/vi_structs.h
@@ -45,7 +45,7 @@ index 1cf22c953..9d76242ba 100644
  CHECKPATCH
  M:	Andy Whitcroft <apw@canonical.com>
  M:	Joe Perches <joe@perches.com>
-@@ -7807,8 +7836,29 @@ L:	dri-devel@lists.freedesktop.org
+@@ -7808,8 +7837,29 @@ L:	dri-devel@lists.freedesktop.org
  S:	Maintained
  T:	git https://gitlab.freedesktop.org/drm/misc/kernel.git
  F:	Documentation/devicetree/bindings/display/xlnx/
@@ -75,7 +75,7 @@ index 1cf22c953..9d76242ba 100644
  DRM GPU SCHEDULER
  M:	Luben Tuikov <ltuikov89@gmail.com>
  M:	Matthew Brost <matthew.brost@intel.com>
-@@ -8955,6 +9005,14 @@ F:	include/uapi/linux/fb.h
+@@ -8956,6 +9006,14 @@ F:	include/uapi/linux/fb.h
  F:	include/uapi/video/
  F:	include/video/
  
@@ -90,7 +90,7 @@ index 1cf22c953..9d76242ba 100644
  FREESCALE CAAM (Cryptographic Acceleration and Assurance Module) DRIVER
  M:	Horia Geantă <horia.geanta@nxp.com>
  M:	Pankaj Gupta <pankaj.gupta@nxp.com>
-@@ -11113,6 +11171,13 @@ L:	linux-fbdev@vger.kernel.org
+@@ -11114,6 +11172,13 @@ L:	linux-fbdev@vger.kernel.org
  S:	Orphan
  F:	drivers/video/fbdev/imsttfb.c
  
@@ -104,7 +104,7 @@ index 1cf22c953..9d76242ba 100644
  INDEX OF FURTHER KERNEL DOCUMENTATION
  M:	Carlos Bilbao <carlos.bilbao.osdev@gmail.com>
  S:	Maintained
-@@ -19751,6 +19816,13 @@ S:	Maintained
+@@ -19752,6 +19817,13 @@ S:	Maintained
  F:	Documentation/devicetree/bindings/clock/renesas,versaclock7.yaml
  F:	drivers/clk/clk-versaclock7.c
  
@@ -118,7 +118,7 @@ index 1cf22c953..9d76242ba 100644
  RENESAS X9250 DIGITAL POTENTIOMETERS DRIVER
  M:	Herve Codina <herve.codina@bootlin.com>
  L:	linux-iio@vger.kernel.org
-@@ -21067,6 +21139,12 @@ W:	https://linuxtv.org
+@@ -21068,6 +21140,12 @@ W:	https://linuxtv.org
  T:	git git://linuxtv.org/media.git
  F:	drivers/media/radio/si4713/radio-usb-si4713.c
  
@@ -131,7 +131,7 @@ index 1cf22c953..9d76242ba 100644
  SIANO DVB DRIVER
  M:	Mauro Carvalho Chehab <mchehab@kernel.org>
  L:	linux-media@vger.kernel.org
-@@ -23769,6 +23847,12 @@ F:	Documentation/devicetree/bindings/ufs/
+@@ -23770,6 +23848,12 @@ F:	Documentation/devicetree/bindings/ufs/
  F:	Documentation/scsi/ufs.rst
  F:	drivers/ufs/core/
  
@@ -144,7 +144,7 @@ index 1cf22c953..9d76242ba 100644
  UNIVERSAL FLASH STORAGE HOST CONTROLLER DRIVER DWC HOOKS
  M:	Pedro Sousa <pedrom.sousa@synopsys.com>
  L:	linux-scsi@vger.kernel.org
-@@ -24159,6 +24243,11 @@ F:	arch/um/
+@@ -24160,6 +24244,11 @@ F:	arch/um/
  F:	arch/x86/um/
  F:	fs/hostfs/
  
@@ -156,7 +156,7 @@ index 1cf22c953..9d76242ba 100644
  USERSPACE COPYIN/COPYOUT (UIOVEC)
  M:	Alexander Viro <viro@zeniv.linux.org.uk>
  S:	Maintained
-@@ -24181,6 +24270,16 @@ F:	Documentation/driver-api/uio-howto.rst
+@@ -24182,6 +24271,16 @@ F:	Documentation/driver-api/uio-howto.rst
  F:	drivers/uio/
  F:	include/linux/uio_driver.h
  
@@ -173,7 +173,7 @@ index 1cf22c953..9d76242ba 100644
  UTIL-LINUX PACKAGE
  M:	Karel Zak <kzak@redhat.com>
  L:	util-linux@vger.kernel.org
-@@ -25382,18 +25481,61 @@ F:	include/uapi/linux/dqblk_xfs.h
+@@ -25383,18 +25482,61 @@ F:	include/uapi/linux/dqblk_xfs.h
  F:	include/uapi/linux/fsmap.h
  
  XILINX AMS DRIVER
@@ -236,7 +236,7 @@ index 1cf22c953..9d76242ba 100644
  XILINX CAN DRIVER
  M:	Appana Durga Kedareswara rao <appana.durga.rao@xilinx.com>
  L:	linux-can@vger.kernel.org
-@@ -25401,12 +25543,71 @@ S:	Maintained
+@@ -25402,12 +25544,71 @@ S:	Maintained
  F:	Documentation/devicetree/bindings/net/can/xilinx,can.yaml
  F:	drivers/net/can/xilinx_can.c
  
@@ -308,7 +308,7 @@ index 1cf22c953..9d76242ba 100644
  XILINX GPIO DRIVER
  M:	Shubhrajyoti Datta <shubhrajyoti.datta@amd.com>
  R:	Srinivas Neeli <srinivas.neeli@amd.com>
-@@ -25422,6 +25623,97 @@ L:	netdev@vger.kernel.org
+@@ -25423,6 +25624,97 @@ L:	netdev@vger.kernel.org
  S:	Orphan
  F:	drivers/net/ethernet/xilinx/ll_temac*
  
@@ -406,7 +406,7 @@ index 1cf22c953..9d76242ba 100644
  XILINX PWM DRIVER
  M:	Sean Anderson <sean.anderson@seco.com>
  S:	Maintained
-@@ -25439,6 +25731,104 @@ F:	drivers/misc/Makefile
+@@ -25440,6 +25732,104 @@ F:	drivers/misc/Makefile
  F:	drivers/misc/xilinx_sdfec.c
  F:	include/uapi/misc/xilinx_sdfec.h
  
@@ -511,7 +511,7 @@ index 1cf22c953..9d76242ba 100644
  XILINX UARTLITE SERIAL DRIVER
  M:	Peter Korsgaard <jacmet@sunsite.dk>
  L:	linux-serial@vger.kernel.org
-@@ -25454,6 +25844,14 @@ F:	Documentation/devicetree/bindings/media/xilinx/
+@@ -25455,6 +25845,14 @@ F:	Documentation/devicetree/bindings/media/xilinx/
  F:	drivers/media/platform/xilinx/
  F:	include/uapi/linux/xilinx-v4l2-controls.h
  
@@ -526,7 +526,7 @@ index 1cf22c953..9d76242ba 100644
  XILINX VERSAL EDAC DRIVER
  M:	Shubhrajyoti Datta <shubhrajyoti.datta@amd.com>
  M:	Sai Krishna Potthuri <sai.krishna.potthuri@amd.com>
-@@ -25482,6 +25880,13 @@ F:	drivers/dma/xilinx/xdma.c
+@@ -25483,6 +25881,13 @@ F:	drivers/dma/xilinx/xdma.c
  F:	include/linux/dma/amd_xdma.h
  F:	include/linux/platform_data/amd_xdma.h
  
@@ -540,7 +540,7 @@ index 1cf22c953..9d76242ba 100644
  XILINX ZYNQMP DPDMA DRIVER
  M:	Laurent Pinchart <laurent.pinchart@ideasonboard.com>
  L:	dmaengine@vger.kernel.org
-@@ -25505,19 +25910,46 @@ T:	git https://github.com/Xilinx/linux-xlnx.git
+@@ -25506,19 +25911,46 @@ T:	git https://github.com/Xilinx/linux-xlnx.git
  F:	Documentation/devicetree/bindings/phy/xlnx,zynqmp-psgtr.yaml
  F:	drivers/phy/xilinx/phy-zynqmp.c
  

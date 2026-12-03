@@ -133,7 +133,7 @@ index 9bf0fb17a..c3d2866f6 100644
              # I2C Touch-Screen Controller
            - ti,tsc2003
 diff --git a/drivers/spi/spi-cadence-quadspi.c b/drivers/spi/spi-cadence-quadspi.c
-index 0e387dee1..cf09fa1d6 100644
+index 90f3a9604..4eb7c4058 100644
 --- a/drivers/spi/spi-cadence-quadspi.c
 +++ b/drivers/spi/spi-cadence-quadspi.c
 @@ -29,9 +29,11 @@
@@ -2817,7 +2817,7 @@ index 4fa68b117..e68abbca1 100644
  	ret = spi_register_controller(ctlr);
  	if (ret) {
 diff --git a/drivers/spi/spi.c b/drivers/spi/spi.c
-index 780a8c4be..fff39b936 100644
+index 6b7702433..b9fd07197 100644
 --- a/drivers/spi/spi.c
 +++ b/drivers/spi/spi.c
 @@ -2490,6 +2490,9 @@ static int of_spi_parse_dt(struct spi_controller *ctlr, struct spi_device *spi,
